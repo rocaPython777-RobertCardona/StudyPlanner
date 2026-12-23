@@ -1,28 +1,63 @@
-
 @startuml Authentication
 
-allowmixing
+title STUDY PLANNER OOP\nDiagrama de clases - Autenticación y sesiones
 
-title STUDY PLANNER OOP\nArquitectura de autenticación
+allowmixing
 
 top to bottom direction
 
 skinparam shadowing false
-skinparam linetype ortho
-skinparam packageStyle rectangle
+skinparam backgroundColor #FFFFFF
 skinparam roundcorner 10
-skinparam defaultFontName Arial
-skinparam defaultFontSize 13
-skinparam ArrowColor #64748B
+skinparam linetype ortho
 skinparam classAttributeIconSize 0
+skinparam defaultFontName Arial
+skinparam ArrowColor #64748B
+skinparam nodesep 35
+skinparam ranksep 45
 
-hide empty members
+' ==================================================
+' PRESENTATION
+' ==================================================
 
-' ==========================================
+package "PRESENTATION" #EFF6FF {
+
+    class LoginWindow {
+        - _auth_service: AuthService
+        + authenticated_user: User | None
+        --
+        + __init__(auth_service: AuthService)
+        - _setup_ui()
+        - _connect_signals()
+        - _handle_login()
+        - _open_register_window()
+    }
+
+    class RegisterWindow {
+        - _auth_service: AuthService
+        + registered_username: str | None
+        --
+        + __init__(auth_service: AuthService)
+    }
+
+    class MainWindow {
+        - _identity: SessionIdentity
+        - _logging_out: bool
+        --
+        + logout_requested: Signal
+        + exit_requested: Signal
+        --
+        + __init__(identity: SessionIdentity)
+        - _handle_logout()
+        + closeEvent(event)
+    }
+}
+
+' ==================================================
 ' APPLICATION
-' ==========================================
+' ==================================================
 
-package "APPLICATION" #FEF3C7 {
+package "APPLICATION" #F5F3FF {
 
     class AuthService {
         - _user_repository: UserRepository
@@ -33,25 +68,43 @@ package "APPLICATION" #FEF3C7 {
         + login(username: str, password: str): User
     }
 
-    package "exceptions.py" {
-
-        class AuthenticationError
-
-        class InvalidRegistrationDataError
-
-        class UserAlreadyExistsError
-
-        class InvalidCredentialsError
+    class SessionIdentity <<frozen dataclass>> {
+        + user_id: int
+        + username: str
     }
+
+    class SessionManager {
+        - _current_user: SessionIdentity | None
+        --
+        + __init__()
+        + current_user: SessionIdentity | None
+        + is_authenticated: bool
+        + start(user: User): void
+        + end(): void
+    }
+
+    class AuthenticationError
+
+    class InvalidRegistrationDataError
+
+    class UserAlreadyExistsError
+
+    class InvalidCredentialsError
+
+    AuthenticationError <|-- InvalidRegistrationDataError
+    AuthenticationError <|-- UserAlreadyExistsError
+    AuthenticationError <|-- InvalidCredentialsError
+
+    SessionManager --> "0..1" SessionIdentity : administra
 }
 
-' ==========================================
+' ==================================================
 ' DOMAIN
-' ==========================================
+' ==================================================
 
-package "DOMAIN" #DCFCE7 {
+package "DOMAIN" #FFF7ED {
 
-    class User <<Entity>> {
+    class User {
         + id: int | None
         + username: str
         + password_hash: str
@@ -59,23 +112,24 @@ package "DOMAIN" #DCFCE7 {
     }
 
     abstract class UserRepository {
-        + {abstract} create(user: User): User
-        + {abstract} find_by_username(username: str): User | None
+        {abstract} + create(user: User): User
+        {abstract} + find_by_username(username: str): User | None
     }
 
     abstract class PasswordHasher {
-        + {abstract} hash(password: str): str
-        + {abstract} verify(password: str, password_hash: str): bool
+        {abstract} + hash(password: str): str
+        {abstract} + verify(password: str, password_hash: str): bool
     }
 }
 
-' ==========================================
+' ==================================================
 ' INFRASTRUCTURE
-' ==========================================
+' ==================================================
 
-package "INFRASTRUCTURE" #DBEAFE {
+package "INFRASTRUCTURE" #ECFDF5 {
 
     class SQLAlchemyUserRepository {
+        --
         + create(user: User): User
         + find_by_username(username: str): User | None
     }
@@ -87,91 +141,102 @@ package "INFRASTRUCTURE" #DBEAFE {
         + hash(password: str): str
         + verify(password: str, password_hash: str): bool
     }
+
+    class UserModel <<ORM>> {
+        + id: int
+        + username: str
+        + password_hash: str
+        + is_active: bool
+    }
+
+    class DatabaseConnection
+
+    SQLAlchemyUserRepository --> DatabaseConnection
+    SQLAlchemyUserRepository ..> UserModel : mapea
 }
 
-' ==========================================
-' DEPENDENCIAS EXTERNAS
-' ==========================================
+' ==================================================
+' EXTERNAL DEPENDENCIES
+' ==================================================
 
 package "EXTERNAL DEPENDENCIES" #F1F5F9 {
 
     class Exception <<Python>>
 
+    class QDialog <<PySide6>>
+
+    class QMainWindow <<PySide6>>
+
     class "argon2.PasswordHasher" as Argon2Hasher <<Library>>
 
-    component "SQLAlchemy" as ORM
-
-    database "SQLite" as SQLiteDB
+    database "SQLite" as SQLite
 }
 
-' ==========================================
-' INYECCIÓN DE DEPENDENCIAS
-' ==========================================
+' ==================================================
+' COMPOSITION ROOT
+' ==================================================
 
-AuthService --> UserRepository : repository
+component "main.py" as Main <<Composition Root>>
 
-AuthService --> PasswordHasher : hasher
+' ==================================================
+' INHERITANCE
+' ==================================================
+
+QDialog <|-- LoginWindow
+QDialog <|-- RegisterWindow
+QMainWindow <|-- MainWindow
+
+Exception <|-- AuthenticationError
+
+UserRepository <|-- SQLAlchemyUserRepository
+PasswordHasher <|-- Argon2PasswordHasher
+
+' ==================================================
+' PRESENTATION RELATIONSHIPS
+' ==================================================
+
+LoginWindow --> AuthService
+RegisterWindow --> AuthService
+
+LoginWindow ..> RegisterWindow : abre
+LoginWindow ..> User : recibe
+
+MainWindow --> SessionIdentity : presenta
+
+' ==================================================
+' APPLICATION RELATIONSHIPS
+' ==================================================
+
+AuthService --> UserRepository
+AuthService --> PasswordHasher
 
 AuthService ..> User : crea y retorna
 
-' ==========================================
-' HERENCIA Y ABSTRACCIÓN
-' ==========================================
+AuthService ..> InvalidCredentialsError : raise
+AuthService ..> UserAlreadyExistsError : raise
+AuthService ..> InvalidRegistrationDataError : raise
 
-SQLAlchemyUserRepository --|> UserRepository
+SessionManager ..> User : recibe
 
-Argon2PasswordHasher --|> PasswordHasher
+' ==================================================
+' INFRASTRUCTURE RELATIONSHIPS
+' ==================================================
 
-' ==========================================
-' COMPOSICIÓN Y DELEGACIÓN
-' ==========================================
+SQLAlchemyUserRepository ..> User : transforma
 
-Argon2PasswordHasher *-- Argon2Hasher : contiene
+Argon2PasswordHasher --> Argon2Hasher
 
-SQLAlchemyUserRepository ..> ORM : utiliza
+DatabaseConnection ..> SQLite : conexión mediante ORM
 
-ORM ..> SQLiteDB : persistencia
+' ==================================================
+' COMPOSITION ROOT RELATIONSHIPS
+' ==================================================
 
-UserRepository ..> User : gestiona
-
-' ==========================================
-' JERARQUÍA DE EXCEPCIONES
-' ==========================================
-
-AuthenticationError --|> Exception
-
-InvalidRegistrationDataError --|> AuthenticationError
-
-UserAlreadyExistsError --|> AuthenticationError
-
-InvalidCredentialsError --|> AuthenticationError
-
-AuthService ..> InvalidRegistrationDataError : lanza
-
-AuthService ..> UserAlreadyExistsError : lanza
-
-AuthService ..> InvalidCredentialsError : lanza
-
-' ==========================================
-' NOTAS
-' ==========================================
-
-note bottom of AuthService
-    Coordina los casos de uso
-    de registro y autenticación.
-
-    Depende de abstracciones,
-    no de tecnologías concretas.
-end note
-
-legend bottom
-    |= Color |= Responsabilidad |
-    |<#FEF3C7> APPLICATION | Casos de uso y excepciones |
-    |<#DCFCE7> DOMAIN | Entidades y contratos |
-    |<#DBEAFE> INFRASTRUCTURE | Implementaciones concretas |
-    |<#F1F5F9> EXTERNAL | Dependencias tecnológicas |
-endlegend
-
-footer STUDY PLANNER OOP - Módulo de autenticación
+Main ..> LoginWindow : crea
+Main ..> MainWindow : crea
+Main ..> SessionManager : coordina
+Main ..> AuthService : instancia
+Main ..> SQLAlchemyUserRepository : instancia
+Main ..> Argon2PasswordHasher : instancia
 
 @enduml
