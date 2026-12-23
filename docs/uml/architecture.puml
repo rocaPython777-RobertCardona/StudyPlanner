@@ -1,0 +1,203 @@
+
+@startuml Architecture
+
+allowmixing
+
+title STUDY PLANNER OOP\nArquitectura general del sistema
+
+top to bottom direction
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam roundcorner 10
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor #64748B
+
+' ==========================================
+' PRESENTATION
+' ==========================================
+
+package "PRESENTATION" as Presentation #F3E8FF {
+
+    rectangle "Interacción con el usuario" as P_Description
+
+    package "windows" as Windows {
+
+        rectangle "MainWindow" as MainWindow
+
+        rectangle "LoginWindow\n(Pendiente)" as LoginWindow
+
+        rectangle "RegisterWindow\n(Pendiente)" as RegisterWindow
+    }
+}
+
+' ==========================================
+' APPLICATION
+' ==========================================
+
+package "APPLICATION" as Application #FEF3C7 {
+
+    rectangle "Coordinación de operaciones\ny casos de uso" as A_Description
+
+    package "services" as Services {
+
+        rectangle "AuthService" as AuthService
+    }
+
+    rectangle "exceptions.py\nAuthenticationError\nExcepciones personalizadas" as Exceptions
+}
+
+' ==========================================
+' DOMAIN
+' ==========================================
+
+package "DOMAIN" as Domain #DCFCE7 {
+
+    rectangle "Entidades y contratos\ndel negocio" as D_Description
+
+    package "entities" as Entities {
+
+        rectangle "User" as User
+    }
+
+    package "repositories" as D_Repositories {
+
+        rectangle "UserRepository" as UserRepository
+    }
+
+    package "security" as D_Security {
+
+        rectangle "PasswordHasher" as PasswordHasher
+    }
+}
+
+' ==========================================
+' INFRASTRUCTURE
+' ==========================================
+
+package "INFRASTRUCTURE" as Infrastructure #DBEAFE {
+
+    rectangle "Implementaciones y\ntecnologías externas" as I_Description
+
+    package "database" as Database {
+
+        rectangle "Base" as Base
+
+        rectangle "DatabaseConnection" as Connection
+
+        rectangle "DatabaseInitializer" as Initializer
+
+        rectangle "UserModel" as UserModel
+    }
+
+    package "repositories" as I_Repositories {
+
+        rectangle "SQLAlchemyUserRepository" as SQLAlchemyRepository
+    }
+
+    package "security" as I_Security {
+
+        rectangle "Argon2PasswordHasher" as Argon2PasswordHasher
+    }
+}
+
+' ==========================================
+' TECNOLOGÍAS EXTERNAS
+' ==========================================
+
+package "EXTERNAL DEPENDENCIES" as External #F1F5F9 {
+
+    component "PySide6" as PySide6
+
+    component "SQLAlchemy" as SQLAlchemy
+
+    component "argon2-cffi" as Argon2
+
+    database "SQLite" as SQLite
+}
+
+' ==========================================
+' INFRAESTRUCTURA DE PRUEBAS
+' ==========================================
+
+package "TESTS" as Tests #FCE7F3 {
+
+    rectangle "Pruebas automatizadas\ncon pytest" as T_Description
+
+    rectangle "conftest.py\nConfiguración de fixtures" as Fixtures
+
+    package "integration" as Integration {
+
+        rectangle "test_auth_service.py\n8 escenarios automatizados" as AuthTests
+    }
+
+    Fixtures ..> AuthTests : proporciona recursos
+}
+
+' ==========================================
+' DEPENDENCIAS ARQUITECTÓNICAS
+' ==========================================
+
+Presentation ..> Application : utiliza
+
+Application ..> Domain : depende de
+
+Infrastructure ..> Domain : implementa contratos
+
+Presentation ..> PySide6 : interfaz gráfica
+
+Infrastructure ..> SQLAlchemy : ORM
+
+Infrastructure ..> Argon2 : hashing
+
+SQLAlchemy ..> SQLite : persistencia
+
+' ==========================================
+' DEPENDENCIAS DE PRUEBAS
+' ==========================================
+
+Tests ..> Application : valida servicios
+
+Tests ..> Infrastructure : utiliza implementaciones
+
+Tests ..> Domain : utiliza entidades
+
+' ==========================================
+' NOTAS ARQUITECTÓNICAS
+' ==========================================
+
+note right of Domain
+    Núcleo del sistema.
+
+    Independiente de tecnologías
+    externas y de la interfaz gráfica.
+end note
+
+note right of Tests
+    Paquete transversal de apoyo.
+
+    No forma parte de las capas
+    funcionales de la aplicación.
+
+    Utiliza bases de datos temporales.
+end note
+
+' ==========================================
+' LEYENDA
+' ==========================================
+
+legend bottom
+    |= Color |= Responsabilidad |
+    |<#F3E8FF> PRESENTATION | Interacción con el usuario |
+    |<#FEF3C7> APPLICATION | Coordinación de casos de uso |
+    |<#DCFCE7> DOMAIN | Entidades y contratos |
+    |<#DBEAFE> INFRASTRUCTURE | Implementaciones concretas |
+    |<#F1F5F9> EXTERNAL | Dependencias tecnológicas |
+    |<#FCE7F3> TESTS | Validación automatizada |
+endlegend
+
+footer STUDY PLANNER OOP - Arquitectura general
+
+@enduml

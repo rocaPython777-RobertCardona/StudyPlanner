@@ -1,0 +1,113 @@
+
+@startuml StudyPlanner_Persistence
+
+allowmixing
+
+title Study Planner - Persistence Layer
+
+' CONFIGURACION VISUAL
+
+top to bottom direction
+
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam nodesep 45
+skinparam ranksep 60
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor #64748B
+skinparam BackgroundColor #FFFFFF
+
+hide circle
+hide empty members
+
+' CAPA DE DOMINIO
+
+package "DOMAIN" #F0FDF4 {
+
+    abstract class UserRepository #DCFCE7 {
+        {abstract} + find_by_username(username: str): User | None
+        {abstract} + create(user: User): User
+    }
+
+    class User <<dataclass>> #DCFCE7 {
+        + id: int | None
+        + username: str
+        + password_hash: str
+        + is_active: bool
+    }
+
+    UserRepository -right..> User
+}
+
+' CAPA DE INFRAESTRUCTURA
+
+package "INFRASTRUCTURE" #EFF6FF {
+
+    class SQLAlchemyUserRepository #DBEAFE {
+        - _database: DatabaseConnection
+        --
+        + __init__(database: DatabaseConnection)
+        + find_by_username(username: str): User | None
+        + create(user: User): User
+        {static} - _to_entity(model: UserModel): User
+    }
+
+    class DatabaseConnection #DBEAFE {
+        - _engine: Engine
+        - _session_factory: sessionmaker
+        --
+        + __init__(database_path: Path)
+        + engine: Engine <<property>>
+        + create_session(): Session
+        {static} - _enable_foreign_keys()
+    }
+
+    class UserModel <<ORM>> #DBEAFE {
+        + id: Mapped[int]
+        + username: Mapped[str]
+        + password_hash: Mapped[str]
+        + is_active: Mapped[bool]
+    }
+
+    class DatabaseInitializer #DBEAFE {
+        - _database: DatabaseConnection
+        --
+        + __init__(database: DatabaseConnection)
+        + initialize(): None
+    }
+
+    class Base <<DeclarativeBase>> #DBEAFE
+
+    SQLAlchemyUserRepository -down-> DatabaseConnection
+    SQLAlchemyUserRepository -down..> UserModel
+
+    DatabaseInitializer -right-> DatabaseConnection
+    DatabaseInitializer -down..> Base
+
+    UserModel -down-|> Base
+
+    DatabaseConnection -[hidden]right- UserModel
+}
+
+' CAPA DE PERSISTENCIA
+
+package "PERSISTENCE" #F5F3FF {
+
+    component "SQLAlchemy" as ORM #EDE9FE
+
+    database "SQLite" as SQLite #EDE9FE
+
+    ORM -down-> SQLite
+}
+
+' RELACIONES ENTRE CAPAS
+
+UserRepository <|-down- SQLAlchemyUserRepository
+
+DatabaseConnection -down-> ORM
+Base -down..> ORM
+
+@enduml

@@ -1,0 +1,177 @@
+
+@startuml Authentication
+
+allowmixing
+
+title STUDY PLANNER OOP\nArquitectura de autenticación
+
+top to bottom direction
+
+skinparam shadowing false
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam roundcorner 10
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam ArrowColor #64748B
+skinparam classAttributeIconSize 0
+
+hide empty members
+
+' ==========================================
+' APPLICATION
+' ==========================================
+
+package "APPLICATION" #FEF3C7 {
+
+    class AuthService {
+        - _user_repository: UserRepository
+        - _password_hasher: PasswordHasher
+        --
+        + __init__(user_repository, password_hasher)
+        + register(username: str, password: str): User
+        + login(username: str, password: str): User
+    }
+
+    package "exceptions.py" {
+
+        class AuthenticationError
+
+        class InvalidRegistrationDataError
+
+        class UserAlreadyExistsError
+
+        class InvalidCredentialsError
+    }
+}
+
+' ==========================================
+' DOMAIN
+' ==========================================
+
+package "DOMAIN" #DCFCE7 {
+
+    class User <<Entity>> {
+        + id: int | None
+        + username: str
+        + password_hash: str
+        + is_active: bool
+    }
+
+    abstract class UserRepository {
+        + {abstract} create(user: User): User
+        + {abstract} find_by_username(username: str): User | None
+    }
+
+    abstract class PasswordHasher {
+        + {abstract} hash(password: str): str
+        + {abstract} verify(password: str, password_hash: str): bool
+    }
+}
+
+' ==========================================
+' INFRASTRUCTURE
+' ==========================================
+
+package "INFRASTRUCTURE" #DBEAFE {
+
+    class SQLAlchemyUserRepository {
+        + create(user: User): User
+        + find_by_username(username: str): User | None
+    }
+
+    class Argon2PasswordHasher {
+        - _hasher: Argon2Hasher
+        --
+        + __init__()
+        + hash(password: str): str
+        + verify(password: str, password_hash: str): bool
+    }
+}
+
+' ==========================================
+' DEPENDENCIAS EXTERNAS
+' ==========================================
+
+package "EXTERNAL DEPENDENCIES" #F1F5F9 {
+
+    class Exception <<Python>>
+
+    class "argon2.PasswordHasher" as Argon2Hasher <<Library>>
+
+    component "SQLAlchemy" as ORM
+
+    database "SQLite" as SQLiteDB
+}
+
+' ==========================================
+' INYECCIÓN DE DEPENDENCIAS
+' ==========================================
+
+AuthService --> UserRepository : repository
+
+AuthService --> PasswordHasher : hasher
+
+AuthService ..> User : crea y retorna
+
+' ==========================================
+' HERENCIA Y ABSTRACCIÓN
+' ==========================================
+
+SQLAlchemyUserRepository --|> UserRepository
+
+Argon2PasswordHasher --|> PasswordHasher
+
+' ==========================================
+' COMPOSICIÓN Y DELEGACIÓN
+' ==========================================
+
+Argon2PasswordHasher *-- Argon2Hasher : contiene
+
+SQLAlchemyUserRepository ..> ORM : utiliza
+
+ORM ..> SQLiteDB : persistencia
+
+UserRepository ..> User : gestiona
+
+' ==========================================
+' JERARQUÍA DE EXCEPCIONES
+' ==========================================
+
+AuthenticationError --|> Exception
+
+InvalidRegistrationDataError --|> AuthenticationError
+
+UserAlreadyExistsError --|> AuthenticationError
+
+InvalidCredentialsError --|> AuthenticationError
+
+AuthService ..> InvalidRegistrationDataError : lanza
+
+AuthService ..> UserAlreadyExistsError : lanza
+
+AuthService ..> InvalidCredentialsError : lanza
+
+' ==========================================
+' NOTAS
+' ==========================================
+
+note bottom of AuthService
+    Coordina los casos de uso
+    de registro y autenticación.
+
+    Depende de abstracciones,
+    no de tecnologías concretas.
+end note
+
+legend bottom
+    |= Color |= Responsabilidad |
+    |<#FEF3C7> APPLICATION | Casos de uso y excepciones |
+    |<#DCFCE7> DOMAIN | Entidades y contratos |
+    |<#DBEAFE> INFRASTRUCTURE | Implementaciones concretas |
+    |<#F1F5F9> EXTERNAL | Dependencias tecnológicas |
+endlegend
+
+footer STUDY PLANNER OOP - Módulo de autenticación
+
+@enduml

@@ -1,0 +1,14 @@
+[project]
+name = "studyplanner"
+version = "0.1.0"
+requires-python = ">=3.14.10"
+dependencies = [
+    "argon2-cffi>=25.1.0",
+    "pyside6>=6.12.1",
+    "sqlalchemy>=2.1.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
