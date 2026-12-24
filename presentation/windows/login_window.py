@@ -1,6 +1,6 @@
 
 """Ventana gráfica de autenticación de usuarios."""
-
+from PySide6.QtCore import Qt
 import logging
 
 from PySide6.QtWidgets import (
@@ -39,9 +39,11 @@ class LoginWindow(QDialog):
         self._auth_service = auth_service
 
         self.authenticated_user: User | None = None
+        self._register_window: RegisterWindow | None = None
 
         self.setWindowTitle("Study Planner - Login")
-        self.setMinimumWidth(360)
+        self.setMinimumSize(460, 480)
+        self.resize(480, 520)
 
         self._setup_ui()
         self._connect_signals()
@@ -49,45 +51,95 @@ class LoginWindow(QDialog):
     def _setup_ui(self) -> None:
         """Construye y organiza los componentes gráficos."""
 
+        # Encabezado
         self._title_label = QLabel("Study Planner")
+        self._title_label.setObjectName("authTitle")
+        self._title_label.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
+        self._subtitle_label = QLabel(
+            "Organiza tu vida académica"
+        )
+
+        self._subtitle_label.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
+        self._subtitle_label.setObjectName("authSubtitle")
+
+        # Usuario
+        username_label = QLabel("Usuario")
 
         self._username_input = QLineEdit()
         self._username_input.setPlaceholderText(
             "Ingresa tu usuario"
         )
 
+        # Contraseña
+        password_label = QLabel("Contraseña")
+
         self._password_input = QLineEdit()
         self._password_input.setPlaceholderText(
             "Ingresa tu contraseña"
         )
+
         self._password_input.setEchoMode(
             QLineEdit.EchoMode.Password
         )
 
+        # Botones
         self._login_button = QPushButton("Iniciar sesión")
         self._login_button.setDefault(True)
+
         self._register_button = QPushButton("Crear cuenta")
+
+        # Mensajes
         self._message_label = QLabel("")
         self._message_label.setWordWrap(True)
-        self._message_label.setStyleSheet("color: #DC2626;")
-
-        form_layout = QFormLayout()
-
-        form_layout.addRow(
-            "Usuario:", self._username_input
+        self._message_label.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
         )
+        self._message_label.setStyleSheet("color: #B91C1C;")
+        self._message_label.setMinimumHeight(24)
 
-        form_layout.addRow(
-            "Contraseña:", self._password_input
-        )
+        # Layout del encabezado
+        header_layout = QVBoxLayout()
+        header_layout.setSpacing(8)
 
+        header_layout.addWidget(self._title_label)
+        header_layout.addWidget(self._subtitle_label)
+
+        # Layout del formulario
+        form_layout = QVBoxLayout()
+        form_layout.setSpacing(8)
+
+        form_layout.addWidget(username_label)
+        form_layout.addWidget(self._username_input)
+
+        form_layout.addSpacing(8)
+
+        form_layout.addWidget(password_label)
+        form_layout.addWidget(self._password_input)
+
+        # Layout principal
         main_layout = QVBoxLayout()
 
-        main_layout.addWidget(self._title_label)
+        main_layout.setContentsMargins(36, 32, 36, 32)
+        main_layout.setSpacing(16)
+
+        main_layout.addStretch(1)
+
+        main_layout.addLayout(header_layout)
+        main_layout.addSpacing(12)
+
         main_layout.addLayout(form_layout)
+
         main_layout.addWidget(self._login_button)
         main_layout.addWidget(self._register_button)
         main_layout.addWidget(self._message_label)
+
+        main_layout.addStretch(1)
 
         self.setLayout(main_layout)
 
@@ -111,6 +163,7 @@ class LoginWindow(QDialog):
         password = self._password_input.text()
 
         self._message_label.clear()
+        self._message_label.setStyleSheet("color: #B91C1C;")
 
         if not username.strip() or not password:
             self._message_label.setText(
@@ -149,11 +202,28 @@ class LoginWindow(QDialog):
     def _open_register_window(self) -> None:
         """Abre la ventana de registro de usuarios."""
 
-        register_window = RegisterWindow(
+        if self._register_window is not None:
+            return
+
+        self._register_window = RegisterWindow(
             self._auth_service
         )
 
-        result = register_window.exec()
+        self._register_window.finished.connect(
+            self._handle_register_finished
+        )
+
+        self.hide()
+
+        self._register_window.open()
+
+    def _handle_register_finished(self, result: int) -> None:
+        """Procesa el resultado de la ventana de registro."""
+
+        register_window = self._register_window
+
+        if register_window is None:
+            return
 
         if result == QDialog.DialogCode.Accepted:
 
@@ -165,12 +235,20 @@ class LoginWindow(QDialog):
             self._password_input.clear()
 
             self._message_label.setStyleSheet(
-                "color: #16A34A;"
+                "color: #15803D;"
             )
 
             self._message_label.setText(
                 "Usuario registrado correctamente."
             )
 
-            self._password_input.setFocus()
+        register_window.deleteLater()
+
+        self._register_window = None
+
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+        self._password_input.setFocus()
 

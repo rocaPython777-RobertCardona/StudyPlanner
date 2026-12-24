@@ -1,6 +1,6 @@
 
 """Ventana gráfica para el registro de nuevos usuarios."""
-
+from PySide6.QtCore import Qt
 import logging
 
 from PySide6.QtWidgets import (
@@ -9,8 +9,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QVBoxLayout,
-    QFormLayout,
-    QHBoxLayout,
 )
 
 from application.services.auth_service import AuthService
@@ -39,7 +37,8 @@ class RegisterWindow(QDialog):
         self.registered_username: str | None = None
 
         self.setWindowTitle("Study Planner - Registro")
-        self.setMinimumWidth(360)
+        self.setMinimumSize(460, 560)
+        self.resize(480, 620)
 
         self._setup_ui()
         self._connect_signals()
@@ -47,58 +46,121 @@ class RegisterWindow(QDialog):
     def _setup_ui(self) -> None:
         """Construye y organiza los componentes gráficos."""
 
+        # Encabezado
         self._title_label = QLabel("Crear cuenta")
+        self._title_label.setObjectName("authTitle")
+        self._title_label.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
+        self._subtitle_label = QLabel(
+            "Comienza a organizar tus estudios"
+        )
+
+        self._subtitle_label.setObjectName("authSubtitle")
+        self._subtitle_label.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
+        # Usuario
+        username_label = QLabel("Usuario")
 
         self._username_input = QLineEdit()
         self._username_input.setPlaceholderText(
             "Ingresa tu usuario"
         )
 
+        # Contraseña
+        password_label = QLabel("Contraseña")
+
         self._password_input = QLineEdit()
+        self._password_input.setPlaceholderText(
+            "Crea tu contraseña"
+        )
+
         self._password_input.setEchoMode(
             QLineEdit.EchoMode.Password
         )
 
+        # Confirmación de contraseña
+        confirm_password_label = QLabel(
+            "Confirmar contraseña"
+        )
+
         self._confirm_password_input = QLineEdit()
+        self._confirm_password_input.setPlaceholderText(
+            "Repite tu contraseña"
+        )
+
         self._confirm_password_input.setEchoMode(
             QLineEdit.EchoMode.Password
         )
 
+        # Botones
         self._register_button = QPushButton("Registrarse")
         self._register_button.setDefault(True)
 
         self._cancel_button = QPushButton("Cancelar")
+        self._cancel_button.setAutoDefault(False)
 
+        # Mensajes
         self._message_label = QLabel("")
         self._message_label.setWordWrap(True)
-        self._message_label.setStyleSheet("color: #DC2626;")
 
-        form_layout = QFormLayout()
-
-        form_layout.addRow(
-            "Usuario:", self._username_input
+        self._message_label.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
         )
 
-        form_layout.addRow(
-            "Contraseña:", self._password_input
+        self._message_label.setStyleSheet(
+            "color: #B91C1C;"
         )
 
-        form_layout.addRow(
-            "Confirmar contraseña:",
+        self._message_label.setMinimumHeight(24)
+
+        # Layout del encabezado
+        header_layout = QVBoxLayout()
+        header_layout.setSpacing(8)
+
+        header_layout.addWidget(self._title_label)
+        header_layout.addWidget(self._subtitle_label)
+
+        # Layout del formulario
+        form_layout = QVBoxLayout()
+        form_layout.setSpacing(8)
+
+        form_layout.addWidget(username_label)
+        form_layout.addWidget(self._username_input)
+
+        form_layout.addSpacing(8)
+
+        form_layout.addWidget(password_label)
+        form_layout.addWidget(self._password_input)
+
+        form_layout.addSpacing(8)
+
+        form_layout.addWidget(confirm_password_label)
+        form_layout.addWidget(
             self._confirm_password_input
         )
 
-        button_layout = QHBoxLayout()
-
-        button_layout.addWidget(self._register_button)
-        button_layout.addWidget(self._cancel_button)
-
+        # Layout principal
         main_layout = QVBoxLayout()
 
-        main_layout.addWidget(self._title_label)
+        main_layout.setContentsMargins(36, 32, 36, 32)
+        main_layout.setSpacing(16)
+
+        main_layout.addStretch(1)
+
+        main_layout.addLayout(header_layout)
+        main_layout.addSpacing(12)
+
         main_layout.addLayout(form_layout)
-        main_layout.addLayout(button_layout)
+
+        main_layout.addWidget(self._register_button)
+        main_layout.addWidget(self._cancel_button)
         main_layout.addWidget(self._message_label)
+
+        main_layout.addStretch(1)
 
         self.setLayout(main_layout)
 

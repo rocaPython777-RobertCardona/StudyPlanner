@@ -1,3 +1,4 @@
+from presentation.styles.theme_manager import ThemeManager
 
 """Punto de entrada y Composition Root de Study Planner."""
 
@@ -29,6 +30,8 @@ def main() -> int:
 
     app.setApplicationName("Study Planner")
     app.setQuitOnLastWindowClosed(False)
+
+    ThemeManager.apply_light_theme(app)
 
     project_root = Path(__file__).resolve().parent
 
