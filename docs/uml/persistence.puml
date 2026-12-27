@@ -1,113 +1,233 @@
+@startdot
+digraph StudyPlanner {
 
-@startuml StudyPlanner_Persistence
+    graph [
+        rankdir=TB,
+        bgcolor="white",
+        pad=0.25,
+        nodesep=0.45,
+        ranksep=0.47,
+        splines=polyline,
+        fontname="Arial",
+        fontsize=21,
+        label="Study Planner - Arquitectura de persistencia",
+        labelloc=t,
+        compound=true,
+        newrank=true
+    ];
 
-allowmixing
+    node [
+        shape=box,
+        style="rounded,filled",
+        fontname="Arial",
+        fontsize=12,
+        margin="0.15,0.10",
+        color="#64748B",
+        fontcolor="#172D43",
+        penwidth=1.1
+    ];
 
-title Study Planner - Persistence Layer
+    edge [
+        fontname="Arial",
+        color="#64748B",
+        arrowsize=0.75,
+        penwidth=1.1
+    ];
 
-' CONFIGURACION VISUAL
+    // =====================================
+    // DOMINIO
+    // =====================================
 
-top to bottom direction
+    subgraph cluster_domain {
 
-skinparam linetype ortho
-skinparam packageStyle rectangle
-skinparam classAttributeIconSize 0
-skinparam shadowing false
-skinparam nodesep 45
-skinparam ranksep 60
-skinparam defaultFontName Arial
-skinparam defaultFontSize 13
-skinparam ArrowColor #64748B
-skinparam BackgroundColor #FFFFFF
+        label="DOMINIO";
+        labeljust=l;
+        fontname="Arial Bold";
+        fontsize=15;
+        color="#86B89C";
+        bgcolor="#F0FDF4";
+        style="rounded";
+        margin=22;
 
-hide circle
-hide empty members
+        node [fillcolor="#DCFCE7"];
 
-' CAPA DE DOMINIO
+        User [label="«dataclass»\nUser", group=user];
+        Task [label="«dataclass»\nTask", group=task];
 
-package "DOMAIN" #F0FDF4 {
+        UserRepository [
+            label="«abstract»\nUserRepository",
+            group=user
+        ];
 
-    abstract class UserRepository #DCFCE7 {
-        {abstract} + find_by_username(username: str): User | None
-        {abstract} + create(user: User): User
+        TaskRepository [
+            label="«abstract»\nTaskRepository",
+            group=task
+        ];
+
+        TaskStatus [label="«enum»\nTaskStatus"];
+        TaskPriority [label="«enum»\nTaskPriority"];
+
+        {rank=same; User; Task; TaskStatus;}
+        {rank=same; UserRepository; TaskRepository; TaskPriority;}
+
+        User -> Task -> TaskStatus
+            [style=invis, weight=20];
+
+        UserRepository -> TaskRepository -> TaskPriority
+            [style=invis, weight=20];
+
+        TaskStatus -> TaskPriority
+            [style=invis, weight=10];
+
+        User -> UserRepository
+            [dir=back, style=dashed, arrowtail=vee];
+
+        Task -> TaskRepository
+            [dir=back, style=dashed, arrowtail=vee];
+
+        Task -> TaskStatus
+            [style=dashed, arrowhead=vee, constraint=false];
+
+        Task -> TaskPriority
+            [style=dashed, arrowhead=vee, constraint=false];
     }
 
-    class User <<dataclass>> #DCFCE7 {
-        + id: int | None
-        + username: str
-        + password_hash: str
-        + is_active: bool
+    // =====================================
+    // INFRAESTRUCTURA
+    // =====================================
+
+    subgraph cluster_infra {
+
+        label="INFRAESTRUCTURA";
+        labeljust=r;
+        fontname="Arial Bold";
+        fontsize=15;
+        color="#93B6DB";
+        bgcolor="#EFF6FF";
+        style="rounded";
+        margin=22;
+
+        node [fillcolor="#DBEAFE"];
+
+        UserRepo [
+            label="SQLAlchemyUserRepository\n_database: DatabaseConnection",
+            group=user
+        ];
+
+        TaskRepo [
+            label="SQLAlchemyTaskRepository\n_database: DatabaseConnection",
+            group=task
+        ];
+
+        UserModel [
+            label="«ORM»\nUserModel",
+            group=user
+        ];
+
+        TaskModel [
+            label="«ORM»\nTaskModel\nuser_id: FK → users.id (N:1)",
+            group=task
+        ];
+
+        Init [
+            label="DatabaseInitializer\ncreate_all(Base.metadata)",
+            group=shared
+        ];
+
+        Conn [
+            label="DatabaseConnection",
+            group=shared
+        ];
+
+        Base [label="«DeclarativeBase»\nBase"];
+
+        {rank=same; UserRepo; Init; TaskRepo;}
+        {rank=same; UserModel; Conn; TaskModel;}
+
+        UserRepo -> TaskRepo -> Init
+            [style=invis, weight=20];
+
+        UserModel -> TaskModel -> Conn
+            [style=invis, weight=20];
+
+        UserRepo -> UserModel
+            [style=dashed, arrowhead=vee, weight=8];
+
+        TaskRepo -> TaskModel
+            [style=dashed, arrowhead=vee, weight=8];
+
+        Init -> Conn;
+
+        UserModel -> Base
+            [arrowhead=empty, weight=3];
+
+        TaskModel -> Base
+            [arrowhead=empty, weight=3];
     }
 
-    UserRepository -right..> User
+    // =====================================
+    // PERSISTENCIA
+    // =====================================
+
+    subgraph cluster_persistence {
+
+        label="PERSISTENCIA";
+        labeljust=l;
+        fontname="Arial Bold";
+        fontsize=15;
+        color="#BBA6D9";
+        bgcolor="#F5F3FF";
+        style="rounded";
+        margin=22;
+
+        node [fillcolor="#EDE9FE"];
+
+        ORM [label="SQLAlchemy"];
+
+        SQLite [
+            shape=cylinder,
+            label="SQLite\nusers · tasks"
+        ];
+
+        Pleft [
+            label="",
+            shape=box,
+            width=1.4,
+            height=0.01,
+            fixedsize=true,
+            style=invis
+        ];
+
+        Pright [
+            label="",
+            shape=box,
+            width=1.4,
+            height=0.01,
+            fixedsize=true,
+            style=invis
+        ];
+
+        {rank=same; Pleft; ORM; Pright;}
+
+        Pleft -> ORM -> Pright
+            [style=invis, weight=20];
+
+        ORM -> SQLite;
+    }
+
+    // =====================================
+    // RELACIONES ENTRE CAPAS
+    // =====================================
+
+    UserRepository -> UserRepo
+        [dir=back, arrowtail=empty, weight=8];
+
+    TaskRepository -> TaskRepo
+        [dir=back, arrowtail=empty, weight=8];
+
+    Base -> ORM
+        [style=dashed, arrowhead=vee, weight=4];
+
+    Conn -> ORM [weight=3];
 }
-
-' CAPA DE INFRAESTRUCTURA
-
-package "INFRASTRUCTURE" #EFF6FF {
-
-    class SQLAlchemyUserRepository #DBEAFE {
-        - _database: DatabaseConnection
-        --
-        + __init__(database: DatabaseConnection)
-        + find_by_username(username: str): User | None
-        + create(user: User): User
-        {static} - _to_entity(model: UserModel): User
-    }
-
-    class DatabaseConnection #DBEAFE {
-        - _engine: Engine
-        - _session_factory: sessionmaker
-        --
-        + __init__(database_path: Path)
-        + engine: Engine <<property>>
-        + create_session(): Session
-        {static} - _enable_foreign_keys()
-    }
-
-    class UserModel <<ORM>> #DBEAFE {
-        + id: Mapped[int]
-        + username: Mapped[str]
-        + password_hash: Mapped[str]
-        + is_active: Mapped[bool]
-    }
-
-    class DatabaseInitializer #DBEAFE {
-        - _database: DatabaseConnection
-        --
-        + __init__(database: DatabaseConnection)
-        + initialize(): None
-    }
-
-    class Base <<DeclarativeBase>> #DBEAFE
-
-    SQLAlchemyUserRepository -down-> DatabaseConnection
-    SQLAlchemyUserRepository -down..> UserModel
-
-    DatabaseInitializer -right-> DatabaseConnection
-    DatabaseInitializer -down..> Base
-
-    UserModel -down-|> Base
-
-    DatabaseConnection -[hidden]right- UserModel
-}
-
-' CAPA DE PERSISTENCIA
-
-package "PERSISTENCE" #F5F3FF {
-
-    component "SQLAlchemy" as ORM #EDE9FE
-
-    database "SQLite" as SQLite #EDE9FE
-
-    ORM -down-> SQLite
-}
-
-' RELACIONES ENTRE CAPAS
-
-UserRepository <|-down- SQLAlchemyUserRepository
-
-DatabaseConnection -down-> ORM
-Base -down..> ORM
-
-@enduml
+@enddot

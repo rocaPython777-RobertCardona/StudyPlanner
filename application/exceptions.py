@@ -24,4 +24,16 @@ class InvalidCredentialsError(AuthenticationError):
     """Indica que no se pudo autenticar al usuario."""
 
     pass
+
+
+class TaskNotFoundError(Exception):
+    """Indica que no se encontró la tarea del usuario."""
+
+    pass
+
+
+class SessionRequiredError(Exception):
+    """Indica que la operación requiere una sesión activa."""
+
+    pass
     
