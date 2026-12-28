@@ -6,11 +6,16 @@ from domain.entities.task import Task
 from domain.enums.task_priority import TaskPriority
 from domain.repositories.task_repository import TaskRepository
 
+from domain.repositories.category_repository import (
+    CategoryRepository,
+)
+
 from application.services.session_manager import SessionManager
 from application.exceptions import (
     TaskNotFoundError,
     SessionRequiredError,
     InvalidTaskDueDateError,
+    CategoryNotFoundError,
 )
 
 
@@ -21,9 +26,12 @@ class TaskService:
         self,
         task_repository: TaskRepository,
         session_manager: SessionManager,
+        category_repository: CategoryRepository,
     ) -> None:
+
         self._task_repository = task_repository
         self._session_manager = session_manager
+        self._category_repository = category_repository
 
     def _require_user_id(self) -> int:
         """Obtiene el identificador del usuario autenticado."""
@@ -36,6 +44,34 @@ class TaskService:
             )
 
         return identity.user_id
+    def _validate_category(
+        self,
+        category_id: int | None,
+        user_id: int,
+    ) -> None:
+        """Valida que la categoría pertenezca al usuario."""
+
+        if category_id is None:
+            return
+
+        if (
+            not isinstance(category_id, int)
+            or isinstance(category_id, bool)
+            or category_id <= 0
+        ):
+            raise CategoryNotFoundError(
+                "La categoría seleccionada no es válida."
+            )
+
+        category = self._category_repository.find_by_id(
+            category_id,
+            user_id,
+        )
+
+        if category is None:
+            raise CategoryNotFoundError(
+                "La categoría no existe o no pertenece al usuario."
+            )
 
     def create_task(
         self,
@@ -43,6 +79,7 @@ class TaskService:
         due_date: datetime,
         description: str | None = None,
         priority: TaskPriority = TaskPriority.MEDIUM,
+        category_id: int | None = None,
     ) -> Task:
         """Crea y persiste una tarea académica."""
 
@@ -52,12 +89,19 @@ class TaskService:
             due_date=due_date,
             description=description,
             priority=priority,
+            category_id=category_id,
         )
 
         if task.due_date <= datetime.now():
             raise InvalidTaskDueDateError(
-                "La fecha límite debe ser posterior a la fecha y hora actuales."
+                "La fecha límite debe ser posterior a "
+                "la fecha y hora actuales."
             )
+
+        self._validate_category(
+            task.category_id,
+            task.user_id,
+        )
 
         return self._task_repository.create(task)
 
@@ -90,10 +134,16 @@ class TaskService:
         due_date: datetime,
         description: str | None,
         priority: TaskPriority,
+        category_id: int | None = None,
     ) -> Task:
         """Actualiza los datos de una tarea académica."""
 
         current_task = self.get_task(task_id)
+
+        self._validate_category(
+            category_id,
+            current_task.user_id,
+        )
 
         task = Task(
             id=current_task.id,
@@ -101,7 +151,7 @@ class TaskService:
             title=title,
             description=description,
             due_date=due_date,
-            category_id=current_task.category_id,
+            category_id=category_id,
             status=current_task.status,
             priority=priority,
             created_at=current_task.created_at,

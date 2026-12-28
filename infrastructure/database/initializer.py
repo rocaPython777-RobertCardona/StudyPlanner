@@ -2,6 +2,7 @@ from infrastructure.database.base import Base
 from infrastructure.database.connection import DatabaseConnection
 from infrastructure.database.models.user_model import UserModel
 from infrastructure.database.models.task_model import TaskModel
+from infrastructure.database.models.category_model import CategoryModel
 
 
 class DatabaseInitializer:

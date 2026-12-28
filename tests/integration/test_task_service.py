@@ -10,9 +10,11 @@ from application.exceptions import (
     TaskNotFoundError,
     SessionRequiredError,
     InvalidTaskDueDateError,
+    CategoryNotFoundError,
 )
 
 from domain.entities.user import User
+from domain.entities.category import Category
 from domain.enums.task_status import TaskStatus
 from domain.enums.task_priority import TaskPriority
 from domain.exceptions.task_exceptions import (
@@ -22,6 +24,10 @@ from domain.exceptions.task_exceptions import (
 
 from infrastructure.repositories.sqlalchemy_task_repository import (
     SQLAlchemyTaskRepository,
+)
+
+from infrastructure.repositories.sqlalchemy_category_repository import (
+    SQLAlchemyCategoryRepository,
 )
 
 
@@ -49,6 +55,7 @@ def task_service(database, task_session):
     return TaskService(
         task_repository=SQLAlchemyTaskRepository(database),
         session_manager=task_session,
+        category_repository=SQLAlchemyCategoryRepository(database),
     )
 
 
@@ -204,6 +211,7 @@ def test_invalid_task_transition(task_service, saved_task):
     with pytest.raises(InvalidTaskTransitionError):
         task_service.complete_task(saved_task.id)
 
+
 def test_create_task_with_past_due_date(task_service):
     """Impide registrar tareas con fechas límite pasadas."""
 
@@ -259,3 +267,121 @@ def test_multiple_tasks_same_date(task_service):
         TaskPriority.MEDIUM,
         TaskPriority.LOW,
     }
+
+
+def test_create_task_with_category(task_service, task_session, database):
+    """Persiste una tarea asociada a una categoría propia."""
+
+    repository = SQLAlchemyCategoryRepository(database)
+
+    category = repository.create(
+        Category(
+            user_id=task_session.current_user.user_id,
+            name="Programación",
+        )
+    )
+
+    task = task_service.create_task(
+        title="Estudiar Python",
+        due_date=datetime.now() + timedelta(days=1),
+        category_id=category.id,
+    )
+
+    assert task.category_id == category.id
+    assert task_service.get_task(task.id).category_id == category.id
+
+
+def test_update_task_category(
+    task_service,
+    task_session,
+    database,
+    saved_task,
+):
+    """Permite asignar, cambiar y retirar una categoría."""
+
+    repository = SQLAlchemyCategoryRepository(database)
+    user_id = task_session.current_user.user_id
+
+    first = repository.create(
+        Category(user_id=user_id, name="Programación")
+    )
+
+    second = repository.create(
+        Category(user_id=user_id, name="Matemáticas")
+    )
+
+    for category_id in (first.id, second.id, None):
+
+        updated = task_service.update_task(
+            task_id=saved_task.id,
+            title=saved_task.title,
+            due_date=saved_task.due_date,
+            description=saved_task.description,
+            priority=saved_task.priority,
+            category_id=category_id,
+        )
+
+        assert updated.category_id == category_id
+        assert (
+            task_service.get_task(saved_task.id).category_id
+            == category_id
+        )
+
+
+def test_reject_foreign_category(
+    task_service,
+    user_repository,
+    database,
+    saved_task,
+):
+    """Impide asignar categorías pertenecientes a otro usuario."""
+
+    other_user = user_repository.create(
+        User(
+            username="foreign_category_owner",
+            password_hash="test-only-hash",
+        )
+    )
+
+    category = SQLAlchemyCategoryRepository(database).create(
+        Category(
+            user_id=other_user.id,
+            name="Categoría ajena",
+        )
+    )
+
+    with pytest.raises(CategoryNotFoundError):
+
+        task_service.create_task(
+            title="Tarea con categoría ajena",
+            due_date=datetime.now() + timedelta(days=1),
+            category_id=category.id,
+        )
+
+    with pytest.raises(CategoryNotFoundError):
+
+        task_service.update_task(
+            task_id=saved_task.id,
+            title=saved_task.title,
+            due_date=saved_task.due_date,
+            description=saved_task.description,
+            priority=saved_task.priority,
+            category_id=category.id,
+        )
+
+    assert len(task_service.list_tasks()) == 1
+    assert task_service.get_task(saved_task.id).category_id is None
+
+
+def test_reject_missing_category(task_service):
+    """Impide asignar categorías inexistentes."""
+
+    with pytest.raises(CategoryNotFoundError):
+
+        task_service.create_task(
+            title="Tarea con categoría inexistente",
+            due_date=datetime.now() + timedelta(days=1),
+            category_id=999999,
+        )
+
+    assert task_service.list_tasks() == []

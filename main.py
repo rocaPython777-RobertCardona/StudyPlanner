@@ -28,6 +28,12 @@ from infrastructure.repositories.sqlalchemy_task_repository import (
 
 from application.services.task_service import TaskService
 
+from infrastructure.repositories.sqlalchemy_category_repository import (
+    SQLAlchemyCategoryRepository,
+)
+
+from application.services.category_service import CategoryService
+
 
 def main() -> int:
     """Inicializa y coordina la aplicación."""
@@ -68,7 +74,16 @@ def main() -> int:
 
         task_repository = SQLAlchemyTaskRepository(db)
 
+        category_repository = SQLAlchemyCategoryRepository(db)
+
         task_service = TaskService(
+            task_repository=task_repository,
+            session_manager=session,
+            category_repository=category_repository,
+        )
+
+        category_service = CategoryService(
+            category_repository=category_repository,
             task_repository=task_repository,
             session_manager=session,
         )
@@ -114,6 +129,7 @@ def main() -> int:
             main_window = MainWindow(
                 identity=identity,
                 task_service=task_service,
+                category_service=category_service,
             )
 
             main_window.logout_requested.connect(

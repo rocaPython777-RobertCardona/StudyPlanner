@@ -2,10 +2,12 @@
 
 from PySide6.QtCore import Signal, Qt, QLocale, QDate
 from application.services.task_service import TaskService
+from application.services.category_service import CategoryService
 from domain.enums.task_status import TaskStatus
 from domain.enums.task_priority import TaskPriority
 from presentation.windows.task_dialog import TaskDialog
 from domain.entities.task import Task
+from domain.entities.category import Category
 
 from PySide6.QtWidgets import (
     QDialog,
@@ -26,6 +28,9 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QHeaderView,
     QAbstractItemView,
+    QGridLayout,
+    QScrollArea,
+    QInputDialog,
 )
 
 from PySide6.QtGui import (
@@ -42,6 +47,14 @@ from collections.abc import Callable
 from application.exceptions import (
     TaskNotFoundError,
     SessionRequiredError,
+    CategoryNotFoundError,
+    CategoryAlreadyExistsError,
+    CategoryInUseError,
+)
+
+from domain.exceptions.category_exceptions import (
+    InvalidCategoryTypeError,
+    InvalidCategoryValueError,
 )
 
 from domain.exceptions.task_exceptions import (
@@ -60,9 +73,11 @@ class MainWindow(QMainWindow):
     logout_requested = Signal()
     exit_requested = Signal()
 
-    def __init__(self,identity:
-        SessionIdentity,task_service:
-        TaskService,
+    def __init__(
+        self,
+        identity: SessionIdentity,
+        task_service: TaskService,
+        category_service: CategoryService,
     ) -> None:
         """Inicializa la ventana principal."""
 
@@ -70,6 +85,8 @@ class MainWindow(QMainWindow):
 
         self._identity = identity
         self._task_service = task_service
+        self._category_service = category_service
+        self._selected_category_id: int | None = None
         self._logging_out = False
 
         self.setWindowTitle("Study Planner")
@@ -101,7 +118,7 @@ class MainWindow(QMainWindow):
         )
 
         self._pages.addWidget(
-            self._build_pending_page("Categorías")
+            self._build_categories_page()
         )
 
         # Menú lateral
@@ -451,28 +468,346 @@ class MainWindow(QMainWindow):
 
         return page
 
-    def _build_pending_page(self, title: str) -> QWidget:
-        """Construye una página provisional."""
+    def _build_categories_page(self) -> QWidget:
+        """Construye la vista de categorías académicas."""
 
         page = QWidget()
-
         layout = QVBoxLayout(page)
-
         layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(16)
+        layout.setSpacing(18)
 
-        title_label = QLabel(title)
-        title_label.setObjectName("dashboardTitle")
+        header = QHBoxLayout()
 
-        message_label = QLabel(
-            "Módulo pendiente de implementación."
+        title = QLabel("Categorías")
+        title.setObjectName("dashboardTitle")
+
+        self._new_category_button = QPushButton("+ Nueva categoría")
+
+        header.addWidget(title)
+        header.addStretch()
+        header.addWidget(self._new_category_button)
+
+        layout.addLayout(header)
+
+        self._categories_message = QLabel(
+            "No hay categorías registradas."
         )
+        self._categories_message.setWordWrap(True)
+        layout.addWidget(self._categories_message)
 
-        layout.addWidget(title_label)
-        layout.addWidget(message_label)
-        layout.addStretch()
+        # Tarjetas desplazables de categorías.
+        cards_scroll = QScrollArea()
+        cards_scroll.setWidgetResizable(True)
+        cards_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        cards_scroll.setMinimumHeight(200)
+
+        cards_container = QWidget()
+
+        self._category_grid = QGridLayout(cards_container)
+        self._category_grid.setContentsMargins(0, 0, 0, 0)
+        self._category_grid.setHorizontalSpacing(12)
+        self._category_grid.setVerticalSpacing(12)
+        self._category_grid.setColumnStretch(0, 1)
+        self._category_grid.setColumnStretch(1, 1)
+        self._category_grid.setAlignment(Qt.AlignmentFlag.AlignTop)
+
+        self._category_cards: dict[int, QPushButton] = {}
+
+        cards_scroll.setWidget(cards_container)
+
+        layout.addWidget(cards_scroll, 1)
+
+        # Tareas de la categoría seleccionada.
+        panel = QFrame()
+        panel.setObjectName("contentPanel")
+
+        panel_layout = QVBoxLayout(panel)
+        panel_layout.setContentsMargins(18, 18, 18, 18)
+        panel_layout.setSpacing(14)
+
+        self._category_tasks_title = QLabel("Tareas de la categoría")
+        self._category_tasks_title.setObjectName("sectionTitle")
+        self._category_tasks_title.setTextFormat(Qt.TextFormat.PlainText)
+        self._category_tasks_title.setWordWrap(True)
+
+        self._category_tasks_message = QLabel(
+            "Selecciona una categoría para consultar sus tareas."
+        )
+        self._category_tasks_message.setWordWrap(True)
+
+        self._category_task_list = QListWidget()
+        self._category_task_list.setMinimumHeight(140)
+
+        panel_layout.addWidget(self._category_tasks_title)
+        panel_layout.addWidget(self._category_tasks_message)
+        panel_layout.addWidget(self._category_task_list, 1)
+
+        actions = QHBoxLayout()
+
+        self._edit_category_button = QPushButton("Editar categoría")
+        self._delete_category_button = QPushButton("Eliminar categoría")
+
+        self._edit_category_button.setEnabled(False)
+        self._delete_category_button.setEnabled(False)
+
+        actions.addWidget(self._edit_category_button)
+        actions.addWidget(self._delete_category_button)
+        panel_layout.addLayout(actions)
+
+        layout.addWidget(panel, 1)
 
         return page
+
+    def _refresh_categories(
+        self,
+        tasks: list[Task],
+        status_labels: dict[TaskStatus, str],
+        priority_labels: dict[TaskPriority, str],
+    ) -> None:
+        """Actualiza las categorías y sus cantidades de tareas."""
+
+        self._categories = self._category_service.list_categories()
+        self._category_tasks = tasks
+        self._category_status_labels = status_labels
+        self._category_priority_labels = priority_labels
+
+        # Las cantidades se derivan de la lista ya consultada.
+        counts: dict[int, int] = {}
+
+        for task in tasks:
+            if task.category_id is not None:
+                counts[task.category_id] = (
+                    counts.get(task.category_id, 0) + 1
+                )
+
+        # Elimina las tarjetas anteriores antes de reconstruirlas.
+        while self._category_grid.count():
+            item = self._category_grid.takeAt(0)
+            widget = item.widget()
+
+            if widget is not None:
+                widget.hide()
+                widget.deleteLater()
+
+        self._category_cards.clear()
+
+        self._categories_message.setVisible(not self._categories)
+
+        for index, category in enumerate(self._categories):
+
+            if category.id is None:
+                continue
+
+            count = counts.get(category.id, 0)
+            name = category.name.replace("&", "&&")
+
+            task_label = "tarea asociada" if count == 1 else "tareas asociadas"
+
+            card = QPushButton(f"{name}\n{count} {task_label}")
+
+            card.setCheckable(True)
+            card.setMinimumHeight(88)
+            card.setStyleSheet("""
+                QPushButton {
+                    background-color: #FFFFFF;
+                    border: 1px solid #E2E8F0;
+                    border-radius: 10px;
+                    color: #334155;
+                    text-align: left;
+                    padding: 14px;
+                    font-weight: bold;
+                }
+
+                QPushButton:hover {
+                    background-color: #F8FAFC;
+                    border-color: #A5B4FC;
+                }
+
+                QPushButton:checked {
+                    background-color: #EDE9FE;
+                    border-color: #818CF8;
+                    color: #4338CA;
+                }
+            """)
+
+            card.clicked.connect(
+                lambda checked=False, category_id=category.id:
+                    self._select_category(category_id)
+            )
+
+            self._category_cards[category.id] = card
+
+            self._category_grid.addWidget(
+                card,
+                index // 2,
+                index % 2,
+            )
+
+        if self._selected_category_id not in self._category_cards:
+            self._selected_category_id = None
+
+        self._update_category_details()
+
+    def _select_category(self, category_id: int) -> None:
+        """Selecciona una categoría y presenta sus tareas."""
+
+        self._selected_category_id = category_id
+        self._update_category_details()
+
+    def _update_category_details(self) -> None:
+        """Muestra las tareas pertenecientes a la categoría seleccionada."""
+
+        selected = next(
+            (
+                category for category in self._categories
+                if category.id == self._selected_category_id
+            ),
+            None,
+        )
+
+        for category_id, card in self._category_cards.items():
+            card.setChecked(category_id == self._selected_category_id)
+
+        self._category_task_list.clear()
+
+        self._edit_category_button.setEnabled(selected is not None)
+        self._delete_category_button.setEnabled(selected is not None)
+
+        if selected is None:
+            self._category_tasks_title.setText("Tareas de la categoría")
+            self._category_tasks_message.setText(
+                "Selecciona una categoría para consultar sus tareas."
+            )
+            self._category_tasks_message.setVisible(True)
+            return
+
+        self._category_tasks_title.setText(f"Tareas de {selected.name}")
+
+        tasks = sorted(
+            (
+                task for task in self._category_tasks
+                if task.category_id == selected.id
+            ),
+            key=lambda task: task.due_date,
+        )
+
+        for task in tasks:
+
+            if task.is_overdue():
+                status = "Vencida"
+            else:
+                status = self._category_status_labels[task.status]
+
+            priority = self._category_priority_labels[task.priority]
+
+            item = QListWidgetItem(
+                f"{task.title} | {status} | Prioridad: {priority}"
+                f" | {task.due_date.strftime('%d/%m/%Y')}"
+            )
+
+            self._category_task_list.addItem(item)
+
+        self._category_tasks_message.setText(
+            "Esta categoría no tiene tareas asociadas."
+        )
+
+        self._category_tasks_message.setVisible(not tasks)
+
+    def _create_category(self) -> None:
+        """Solicita y registra una categoría nueva."""
+
+        name, accepted = QInputDialog.getText(
+            self,
+            "Nueva categoría",
+            "Nombre de la categoría:",
+        )
+
+        if not accepted:
+            return
+
+        try:
+            category = self._category_service.create_category(name)
+
+        except (
+            InvalidCategoryTypeError,
+            InvalidCategoryValueError,
+            CategoryAlreadyExistsError,
+            SessionRequiredError,
+        ) as error:
+            QMessageBox.warning(self, "Advertencia", str(error))
+            return
+
+        self._selected_category_id = category.id
+        self._refresh_tasks()
+
+    def _edit_category(self) -> None:
+        """Permite renombrar la categoría seleccionada."""
+
+        category_id = self._selected_category_id
+
+        if category_id is None:
+            return
+
+        try:
+            category = self._category_service.get_category(category_id)
+
+            name, accepted = QInputDialog.getText(
+                self,
+                "Editar categoría",
+                "Nombre de la categoría:",
+                text=category.name,
+            )
+
+            if not accepted:
+                return
+
+            self._category_service.update_category(category_id, name)
+
+        except (
+            InvalidCategoryTypeError,
+            InvalidCategoryValueError,
+            CategoryNotFoundError,
+            CategoryAlreadyExistsError,
+            SessionRequiredError,
+        ) as error:
+            QMessageBox.warning(self, "Advertencia", str(error))
+            return
+
+        self._refresh_tasks()
+
+    def _delete_category(self) -> None:
+        """Solicita confirmación para eliminar una categoría vacía."""
+
+        category_id = self._selected_category_id
+
+        if category_id is None:
+            return
+
+        result = QMessageBox.question(
+            self,
+            "Eliminar categoría",
+            "¿Deseas eliminar esta categoría?",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+
+        if result != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            self._category_service.delete_category(category_id)
+
+        except (
+            CategoryNotFoundError,
+            CategoryInUseError,
+            SessionRequiredError,
+        ) as error:
+            QMessageBox.warning(self, "Advertencia", str(error))
+            return
+
+        self._selected_category_id = None
+        self._refresh_tasks()
 
     def _update_selected_date(self) -> None:
         """Actualiza la fecha seleccionada del calendario."""
@@ -534,6 +869,12 @@ class MainWindow(QMainWindow):
         )
 
         self._refresh_all_tasks(
+            tasks,
+            status_labels,
+            priority_labels,
+        )
+
+        self._refresh_categories(
             tasks,
             status_labels,
             priority_labels,
@@ -636,6 +977,7 @@ class MainWindow(QMainWindow):
 
         dialog = TaskDialog(
             task_service=self._task_service,
+            category_service=self._category_service,
             selected_date=selected_date,
             parent=self,
         )
@@ -711,6 +1053,7 @@ class MainWindow(QMainWindow):
 
         dialog = TaskDialog(
             task_service=self._task_service,
+            category_service=self._category_service,
             selected_date=self._calendar.selectedDate(),
             parent=self,
             task=task,
@@ -869,6 +1212,19 @@ class MainWindow(QMainWindow):
 
         delete.clicked.connect(
             self._delete_selected_task
+        )
+
+        # Eventos de la vista Categorías.
+        self._new_category_button.clicked.connect(
+            self._create_category
+        )
+
+        self._edit_category_button.clicked.connect(
+            self._edit_category
+        )
+
+        self._delete_category_button.clicked.connect(
+            self._delete_category
         )
 
     def _handle_logout(self) -> None:

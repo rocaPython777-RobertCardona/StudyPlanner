@@ -19,11 +19,13 @@ from PySide6.QtWidgets import (
 )
 
 from application.services.task_service import TaskService
+from application.services.category_service import CategoryService
 
 from application.exceptions import (
     SessionRequiredError,
     InvalidTaskDueDateError,
     TaskNotFoundError,
+    CategoryNotFoundError,
 )
 
 from domain.entities.task import Task
@@ -42,12 +44,14 @@ class TaskDialog(QDialog):
         self,
         task_service: TaskService,
         selected_date: QDate,
+        category_service: CategoryService,
         parent: QWidget | None = None,
         task: Task | None = None,
     ) -> None:
         super().__init__(parent)
 
         self._task_service = task_service
+        self._category_service = category_service
         self._task = task
 
         self.setWindowTitle(
@@ -113,10 +117,18 @@ class TaskDialog(QDialog):
 
         self._priority.setCurrentIndex(1)
 
+        # Categoría académica opcional.
+        self._category = QComboBox()
+        self._category.addItem("Sin categoría", None)
+
+        for category in self._category_service.list_categories():
+            self._category.addItem(category.name, category.id)
+
         form.addRow("Título:", self._title)
         form.addRow("Descripción:", self._description)
         form.addRow("Fecha límite:", self._due_date)
         form.addRow("Prioridad:", self._priority)
+        form.addRow("Categoría:", self._category)
 
         layout.addLayout(form)
 
@@ -179,6 +191,14 @@ class TaskDialog(QDialog):
 
         self._priority.setCurrentIndex(index)
 
+        category_index = self._category.findData(
+            self._task.category_id
+        )
+
+        self._category.setCurrentIndex(
+            category_index if category_index >= 0 else 0
+        )
+
     @property
     def selected_date(self) -> QDate:
         """Retorna la fecha seleccionada en el formulario."""
@@ -205,6 +225,8 @@ class TaskDialog(QDialog):
                 self._priority.currentData()
             )
 
+            category_id = self._category.currentData()
+
             if self._task is None:
 
                 self._task_service.create_task(
@@ -212,6 +234,7 @@ class TaskDialog(QDialog):
                     description=description,
                     due_date=due_date,
                     priority=priority,
+                    category_id=category_id,
                 )
 
             else:
@@ -222,6 +245,7 @@ class TaskDialog(QDialog):
                     description=description,
                     due_date=due_date,
                     priority=priority,
+                    category_id=category_id,
                 )
 
         except (
@@ -230,6 +254,7 @@ class TaskDialog(QDialog):
             SessionRequiredError,
             InvalidTaskDueDateError,
             TaskNotFoundError,
+            CategoryNotFoundError,
         ) as error:
             self._message.setText(str(error))
             return

@@ -29,7 +29,8 @@ class TaskModel(Base):
     )
 
     category_id: Mapped[int | None] = mapped_column(
-        nullable=True
+        ForeignKey("categories.id"),
+        nullable=True,
     )
 
     status: Mapped[str] = mapped_column(String, nullable=False)

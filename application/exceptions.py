@@ -41,4 +41,21 @@ class InvalidTaskDueDateError(Exception):
     """Indica que la fecha límite de una nueva tarea es inválida."""
 
     pass
+
+class CategoryNotFoundError(Exception):
+    """Indica que no se encontró la categoría del usuario."""
+
+    pass
+
+
+class CategoryAlreadyExistsError(Exception):
+    """Indica que el usuario ya tiene una categoría con ese nombre."""
+
+    pass
+
+
+class CategoryInUseError(Exception):
+    """Indica que la categoría tiene tareas asociadas."""
+
+    pass
     
