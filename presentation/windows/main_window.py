@@ -1,7 +1,6 @@
 """Ventana principal de Study Planner."""
 
 from PySide6.QtCore import Signal, Qt, QLocale, QDate
-from PySide6.QtGui import QCloseEvent, QColor, QTextCharFormat
 from application.services.task_service import TaskService
 from domain.enums.task_status import TaskStatus
 from domain.enums.task_priority import TaskPriority
@@ -23,6 +22,17 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMessageBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QHeaderView,
+    QAbstractItemView,
+)
+
+from PySide6.QtGui import (
+    QCloseEvent,
+    QColor,
+    QTextCharFormat,
+    QBrush,
 )
 
 from application.services.session_manager import SessionIdentity
@@ -50,8 +60,8 @@ class MainWindow(QMainWindow):
     logout_requested = Signal()
     exit_requested = Signal()
 
-    def __init__(self,identity: 
-        SessionIdentity,task_service: 
+    def __init__(self,identity:
+        SessionIdentity,task_service:
         TaskService,
     ) -> None:
         """Inicializa la ventana principal."""
@@ -87,7 +97,7 @@ class MainWindow(QMainWindow):
         )
 
         self._pages.addWidget(
-            self._build_pending_page("Mis tareas")
+            self._build_tasks_page()
         )
 
         self._pages.addWidget(
@@ -304,6 +314,143 @@ class MainWindow(QMainWindow):
 
         return dashboard
 
+    def _build_tasks_page(self) -> QWidget:
+        """Construye la vista general de tareas académicas."""
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setSpacing(18)
+
+        # Encabezado.
+        header = QHBoxLayout()
+
+        title = QLabel("Mis tareas")
+        title.setObjectName("dashboardTitle")
+
+        self._all_new_task_button = QPushButton(
+            "+ Nueva tarea"
+        )
+
+        header.addWidget(title)
+        header.addStretch()
+        header.addWidget(self._all_new_task_button)
+
+        layout.addLayout(header)
+
+        # Tarjetas de resumen.
+        summary_layout = QHBoxLayout()
+        summary_layout.setSpacing(12)
+
+        self._task_summary_labels = {}
+
+        summaries = [
+            (TaskStatus.PENDING, "Pendientes", "#2563EB"),
+            (TaskStatus.IN_PROGRESS, "En progreso", "#D97706"),
+            (TaskStatus.COMPLETED, "Completadas", "#16A34A"),
+        ]
+
+        for status, name, color in summaries:
+
+            card = QFrame()
+            card.setObjectName("contentPanel")
+
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(18, 14, 18, 14)
+
+            title_label = QLabel(name)
+            title_label.setObjectName("sectionTitle")
+
+            count_label = QLabel("0")
+            count_label.setStyleSheet(
+                f"font-size: 28px;"
+                f"font-weight: bold;"
+                f"color: {color};"
+            )
+
+            self._task_summary_labels[status] = count_label
+
+            card_layout.addWidget(title_label)
+            card_layout.addWidget(count_label)
+
+            summary_layout.addWidget(card)
+
+        layout.addLayout(summary_layout)
+
+        # Panel principal.
+        tasks_panel = QFrame()
+        tasks_panel.setObjectName("contentPanel")
+
+        tasks_layout = QVBoxLayout(tasks_panel)
+        tasks_layout.setContentsMargins(18, 18, 18, 18)
+        tasks_layout.setSpacing(14)
+
+        self._all_tasks_table = QTableWidget()
+
+        self._all_tasks_table.setColumnCount(4)
+
+        self._all_tasks_table.setHorizontalHeaderLabels(
+            ["Tarea", "Fecha límite", "Prioridad", "Estado"]
+        )
+
+        self._all_tasks_table.setEditTriggers(
+            QAbstractItemView.EditTrigger.NoEditTriggers
+        )
+
+        self._all_tasks_table.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows
+        )
+
+        self._all_tasks_table.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
+        )
+
+        self._all_tasks_table.setAlternatingRowColors(True)
+        self._all_tasks_table.setShowGrid(False)
+        self._all_tasks_table.setMinimumHeight(250)
+
+        self._all_tasks_table.verticalHeader().setVisible(False)
+        self._all_tasks_table.verticalHeader().setDefaultSectionSize(44)
+
+        table_header = self._all_tasks_table.horizontalHeader()
+
+        table_header.setSectionResizeMode(
+            0, QHeaderView.ResizeMode.Stretch
+        )
+
+        for column in (1, 2, 3):
+            table_header.setSectionResizeMode(
+                column,
+                QHeaderView.ResizeMode.ResizeToContents,
+            )
+
+        tasks_layout.addWidget(self._all_tasks_table, 1)
+
+        # Controles de gestión.
+        actions_layout = QHBoxLayout()
+
+        self._all_task_action_buttons = tuple(
+            QPushButton(name)
+            for name in (
+                "Editar",
+                "Iniciar",
+                "Completar",
+                "Cancelar",
+                "Eliminar",
+            )
+        )
+
+        for button in self._all_task_action_buttons:
+            button.setEnabled(False)
+            actions_layout.addWidget(button)
+
+        tasks_layout.addLayout(actions_layout)
+
+        layout.addWidget(tasks_panel, 1)
+
+        return page
+
     def _build_pending_page(self, title: str) -> QWidget:
         """Construye una página provisional."""
 
@@ -386,6 +533,91 @@ class MainWindow(QMainWindow):
             not daily_tasks
         )
 
+        self._refresh_all_tasks(
+            tasks,
+            status_labels,
+            priority_labels,
+        )
+
+    def _refresh_all_tasks(
+        self,
+        tasks: list[Task],
+        status_labels: dict[TaskStatus, str],
+        priority_labels: dict[TaskPriority, str],
+    ) -> None:
+        """Actualiza la tabla general y sus indicadores."""
+
+        # Actualiza los contadores.
+        for status, label in self._task_summary_labels.items():
+
+            count = sum(
+                task.status == status
+                for task in tasks
+            )
+
+            label.setText(str(count))
+
+        # Ordena las tareas por fecha límite.
+        ordered_tasks = sorted(
+            tasks,
+            key=lambda task: task.due_date,
+        )
+
+        self._all_tasks_table.setRowCount(0)
+
+        self._all_tasks_table.setRowCount(
+            len(ordered_tasks)
+        )
+
+        for row, task in enumerate(ordered_tasks):
+
+            title_item = QTableWidgetItem(task.title)
+
+            title_item.setData(
+                Qt.ItemDataRole.UserRole,
+                task.id,
+            )
+
+            date_item = QTableWidgetItem(
+                task.due_date.strftime("%d/%m/%Y")
+            )
+
+            priority_item = QTableWidgetItem(
+                priority_labels[task.priority]
+            )
+
+            priority_color = QColor(
+                AcademicCalendar.PRIORITY_COLORS[
+                    task.priority
+                ]
+            )
+
+            priority_item.setForeground(
+                QBrush(priority_color.darker(150))
+            )
+
+            if task.is_overdue():
+                status_text = "Vencida"
+                status_key = "overdue"
+            else:
+                status_text = status_labels[task.status]
+                status_key = task.status.value
+
+            status_item = QTableWidgetItem(status_text)
+
+            status_color = QColor(
+                AcademicCalendar.STATE_COLORS[status_key]
+            )
+
+            status_item.setForeground(
+                QBrush(status_color.darker(150))
+            )
+
+            self._all_tasks_table.setItem(row, 0, title_item)
+            self._all_tasks_table.setItem(row, 1, date_item)
+            self._all_tasks_table.setItem(row, 2, priority_item)
+            self._all_tasks_table.setItem(row, 3, status_item)
+
     def _refresh_calendar_indicators(
         self,
         tasks: list[Task],
@@ -397,38 +629,67 @@ class MainWindow(QMainWindow):
     def _open_task_dialog(self) -> None:
         """Abre el formulario de creación de tareas."""
 
+        if self._pages.currentIndex() == 1:
+            selected_date = QDate.currentDate()
+        else:
+            selected_date = self._calendar.selectedDate()
+
         dialog = TaskDialog(
             task_service=self._task_service,
-            selected_date=self._calendar.selectedDate(),
+            selected_date=selected_date,
             parent=self,
         )
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
 
             if self._calendar.selectedDate() != dialog.selected_date:
-                self._calendar.setSelectedDate(
-                    dialog.selected_date
-                )
+                self._calendar.setSelectedDate(dialog.selected_date)
             else:
                 self._refresh_tasks()
 
     def _selected_task_id(self) -> int | None:
         """Obtiene el identificador de la tarea seleccionada."""
 
-        items = self._task_list.selectedItems()
+        if self._pages.currentIndex() == 1:
 
-        if not items:
-            return None
+            items = self._all_tasks_table.selectedItems()
 
-        return items[0].data(Qt.ItemDataRole.UserRole)
+            if not items:
+                return None
+
+            row = items[0].row()
+            item = self._all_tasks_table.item(row, 0)
+
+            if item is None:
+                return None
+
+            return item.data(Qt.ItemDataRole.UserRole)
+
+        if self._pages.currentIndex() == 0:
+
+            items = self._task_list.selectedItems()
+
+            if not items:
+                return None
+
+            return items[0].data(Qt.ItemDataRole.UserRole)
+
+        return None
 
     def _update_task_buttons(self) -> None:
-        """Actualiza la disponibilidad de los controles."""
+        """Actualiza los controles de ambas vistas."""
 
-        has_selection = self._selected_task_id() is not None
+        daily_selection = bool(self._task_list.selectedItems())
+
+        all_tasks_selection = bool(
+            self._all_tasks_table.selectedItems()
+        )
 
         for button in self._task_action_buttons:
-            button.setEnabled(has_selection)
+            button.setEnabled(daily_selection)
+
+        for button in self._all_task_action_buttons:
+            button.setEnabled(all_tasks_selection)
 
     def _edit_selected_task(self) -> None:
         """Abre el formulario de edición."""
@@ -568,6 +829,45 @@ class MainWindow(QMainWindow):
         )
 
         self._delete_task_button.clicked.connect(
+            self._delete_selected_task
+        )
+
+        # Eventos de la vista Mis tareas.
+        self._all_new_task_button.clicked.connect(
+            self._open_task_dialog
+        )
+
+        self._all_tasks_table.itemSelectionChanged.connect(
+            self._update_task_buttons
+        )
+
+        edit, start, complete, cancel, delete = (
+            self._all_task_action_buttons
+        )
+
+        edit.clicked.connect(
+            self._edit_selected_task
+        )
+
+        start.clicked.connect(
+            lambda: self._change_task_status(
+                self._task_service.start_task
+            )
+        )
+
+        complete.clicked.connect(
+            lambda: self._change_task_status(
+                self._task_service.complete_task
+            )
+        )
+
+        cancel.clicked.connect(
+            lambda: self._change_task_status(
+                self._task_service.cancel_task
+            )
+        )
+
+        delete.clicked.connect(
             self._delete_selected_task
         )
 
