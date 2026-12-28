@@ -1,242 +1,36 @@
-@startuml Authentication
-
-title STUDY PLANNER OOP\nDiagrama de clases - Autenticación y sesiones
-
-allowmixing
-
-top to bottom direction
-
-skinparam shadowing false
-skinparam backgroundColor #FFFFFF
-skinparam roundcorner 10
-skinparam linetype ortho
-skinparam classAttributeIconSize 0
-skinparam defaultFontName Arial
-skinparam ArrowColor #64748B
-skinparam nodesep 35
-skinparam ranksep 45
-
-' ==================================================
-' PRESENTATION
-' ==================================================
-
-package "PRESENTATION" #EFF6FF {
-
-    class LoginWindow {
-        - _auth_service: AuthService
-        + authenticated_user: User | None
-        --
-        + __init__(auth_service: AuthService)
-        - _setup_ui()
-        - _connect_signals()
-        - _handle_login()
-        - _open_register_window()
-    }
-
-    class RegisterWindow {
-        - _auth_service: AuthService
-        + registered_username: str | None
-        --
-        + __init__(auth_service: AuthService)
-    }
-
-    class MainWindow {
-        - _identity: SessionIdentity
-        - _logging_out: bool
-        --
-        + logout_requested: Signal
-        + exit_requested: Signal
-        --
-        + __init__(identity: SessionIdentity)
-        - _handle_logout()
-        + closeEvent(event)
-    }
+@startdot
+digraph StudyPlanner {
+ graph [rankdir=TB, bgcolor="white", pad=0.25, nodesep=0.38, ranksep=0.52, splines=polyline, fontname="Arial", fontsize=21, label="Study Planner - Clases de autenticación y sesiones", labelloc=t, compound=true, newrank=true, size="6,8", dpi=72];
+ node [shape=box, style="rounded,filled", fontname="Arial", fontsize=12, margin="0.14,0.10", color="#64748B", fontcolor="#172D43", penwidth=1.1];
+ edge [fontname="Arial", fontsize=10, color="#64748B", arrowsize=0.72, penwidth=1.1];
+ subgraph cluster_pres { label="PRESENTACIÓN"; labeljust=l; fontsize=15; color="#94A3B8"; bgcolor="#F8FAFC"; style=rounded; margin=20; node [fillcolor="#F1F5F9"]; 
+ Login [label="LoginWindow
+«QDialog»
+- _handle_login()"];
+ Reg [label="RegisterWindow
+«QDialog»
+- _handle_register()"];
+ Main [label="MainWindow
+«QMainWindow»
+logout_requested · exit_requested"];
+ {rank=same; Reg; Login; Main;}
+Reg -> Login -> Main [style=invis, weight=30]; Login:w -> Reg:e [style=dashed,constraint=false];
+ 
+}subgraph cluster_app { label="APLICACIÓN"; labeljust=l; fontsize=15; color="#D6B86B"; bgcolor="#FFFBEB"; style=rounded; margin=20; node [fillcolor="#FEF3C7"]; Auth [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>AuthService</B></TD></TR><HR/><TR><TD ALIGN="LEFT">- _user_repository: UserRepository<BR ALIGN="LEFT"/>- _password_hasher: PasswordHasher<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ register(username, password): User<BR ALIGN="LEFT"/>+ login(username, password): User<BR ALIGN="LEFT"/></TD></TR></TABLE>>];Session [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>SessionManager</B></TD></TR><HR/><TR><TD ALIGN="LEFT">- _current_user: SessionIdentity | None<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ current_user · is_authenticated<BR ALIGN="LEFT"/>+ start(user: User) · end()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];Identity [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>«frozen dataclass» SessionIdentity</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ user_id: int<BR ALIGN="LEFT"/>+ username: str<BR ALIGN="LEFT"/></TD></TR></TABLE>>];{rank=same; Auth; Session;}
+Auth -> Session [style=invis, weight=30]; Session -> Identity [label=" 0..1"];
+ Errors [shape=note, fillcolor="#FFFBEB", label="Subclases de AuthenticationError:\nInvalidRegistrationDataError\nUserAlreadyExistsError\nInvalidCredentialsError"];
+ Auth -> Errors [style=dashed, label=" excepciones"]; {rank=same; Errors; Identity;} 
+}subgraph cluster_dom { label="DOMINIO"; labeljust=l; fontsize=15; color="#86B89C"; bgcolor="#F0FDF4"; style=rounded; margin=20; node [fillcolor="#DCFCE7"]; UR [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>«abstract» UserRepository</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ create(user): User<BR ALIGN="LEFT"/>+ find_by_username(username): User | None<BR ALIGN="LEFT"/></TD></TR></TABLE>>];PH [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>«abstract» PasswordHasher</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ hash(password): str<BR ALIGN="LEFT"/>+ verify(password, password_hash): bool<BR ALIGN="LEFT"/></TD></TR></TABLE>>];User [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>«dataclass» User</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ id: int | None<BR ALIGN="LEFT"/>+ username: str<BR ALIGN="LEFT"/>+ password_hash: str<BR ALIGN="LEFT"/>+ is_active: bool<BR ALIGN="LEFT"/></TD></TR></TABLE>>];{rank=same; UR; PH; User;}
+UR -> PH -> User [style=invis, weight=30];  
+}subgraph cluster_infra { label="INFRAESTRUCTURA"; labeljust=l; fontsize=15; color="#93B6DB"; bgcolor="#EFF6FF"; style=rounded; margin=20; node [fillcolor="#DBEAFE"]; 
+ Repo [label="SQLAlchemyUserRepository"]; Hasher [label="Argon2PasswordHasher"]; Model [label="«ORM» UserModel"];
+ {rank=same; Repo; Hasher;}
+Repo -> Hasher [style=invis, weight=30]; Repo -> Model [style=dashed]; 
 }
-
-' ==================================================
-' APPLICATION
-' ==================================================
-
-package "APPLICATION" #F5F3FF {
-
-    class AuthService {
-        - _user_repository: UserRepository
-        - _password_hasher: PasswordHasher
-        --
-        + __init__(user_repository, password_hasher)
-        + register(username: str, password: str): User
-        + login(username: str, password: str): User
-    }
-
-    class SessionIdentity <<frozen dataclass>> {
-        + user_id: int
-        + username: str
-    }
-
-    class SessionManager {
-        - _current_user: SessionIdentity | None
-        --
-        + __init__()
-        + current_user: SessionIdentity | None
-        + is_authenticated: bool
-        + start(user: User): void
-        + end(): void
-    }
-
-    class AuthenticationError
-
-    class InvalidRegistrationDataError
-
-    class UserAlreadyExistsError
-
-    class InvalidCredentialsError
-
-    AuthenticationError <|-- InvalidRegistrationDataError
-    AuthenticationError <|-- UserAlreadyExistsError
-    AuthenticationError <|-- InvalidCredentialsError
-
-    SessionManager --> "0..1" SessionIdentity : administra
+ Login -> Auth; Reg -> Auth; Main -> Identity [style=dashed];
+ Identity -> UR [style=invis,weight=20]; Identity -> PH [style=invis,weight=20]; Identity -> User [style=invis,weight=20];
+ Auth -> UR; Auth -> PH; 
+ UR -> Repo [dir=back,style=dashed,arrowtail=empty]; PH -> Hasher [dir=back,style=dashed,arrowtail=empty];
+ 
 }
-
-' ==================================================
-' DOMAIN
-' ==================================================
-
-package "DOMAIN" #FFF7ED {
-
-    class User {
-        + id: int | None
-        + username: str
-        + password_hash: str
-        + is_active: bool
-    }
-
-    abstract class UserRepository {
-        {abstract} + create(user: User): User
-        {abstract} + find_by_username(username: str): User | None
-    }
-
-    abstract class PasswordHasher {
-        {abstract} + hash(password: str): str
-        {abstract} + verify(password: str, password_hash: str): bool
-    }
-}
-
-' ==================================================
-' INFRASTRUCTURE
-' ==================================================
-
-package "INFRASTRUCTURE" #ECFDF5 {
-
-    class SQLAlchemyUserRepository {
-        --
-        + create(user: User): User
-        + find_by_username(username: str): User | None
-    }
-
-    class Argon2PasswordHasher {
-        - _hasher: Argon2Hasher
-        --
-        + __init__()
-        + hash(password: str): str
-        + verify(password: str, password_hash: str): bool
-    }
-
-    class UserModel <<ORM>> {
-        + id: int
-        + username: str
-        + password_hash: str
-        + is_active: bool
-    }
-
-    class DatabaseConnection
-
-    SQLAlchemyUserRepository --> DatabaseConnection
-    SQLAlchemyUserRepository ..> UserModel : mapea
-}
-
-' ==================================================
-' EXTERNAL DEPENDENCIES
-' ==================================================
-
-package "EXTERNAL DEPENDENCIES" #F1F5F9 {
-
-    class Exception <<Python>>
-
-    class QDialog <<PySide6>>
-
-    class QMainWindow <<PySide6>>
-
-    class "argon2.PasswordHasher" as Argon2Hasher <<Library>>
-
-    database "SQLite" as SQLite
-}
-
-' ==================================================
-' COMPOSITION ROOT
-' ==================================================
-
-component "main.py" as Main <<Composition Root>>
-
-' ==================================================
-' INHERITANCE
-' ==================================================
-
-QDialog <|-- LoginWindow
-QDialog <|-- RegisterWindow
-QMainWindow <|-- MainWindow
-
-Exception <|-- AuthenticationError
-
-UserRepository <|-- SQLAlchemyUserRepository
-PasswordHasher <|-- Argon2PasswordHasher
-
-' ==================================================
-' PRESENTATION RELATIONSHIPS
-' ==================================================
-
-LoginWindow --> AuthService
-RegisterWindow --> AuthService
-
-LoginWindow ..> RegisterWindow : abre
-LoginWindow ..> User : recibe
-
-MainWindow --> SessionIdentity : presenta
-
-' ==================================================
-' APPLICATION RELATIONSHIPS
-' ==================================================
-
-AuthService --> UserRepository
-AuthService --> PasswordHasher
-
-AuthService ..> User : crea y retorna
-
-AuthService ..> InvalidCredentialsError : raise
-AuthService ..> UserAlreadyExistsError : raise
-AuthService ..> InvalidRegistrationDataError : raise
-
-SessionManager ..> User : recibe
-
-' ==================================================
-' INFRASTRUCTURE RELATIONSHIPS
-' ==================================================
-
-SQLAlchemyUserRepository ..> User : transforma
-
-Argon2PasswordHasher --> Argon2Hasher
-
-DatabaseConnection ..> SQLite : conexión mediante ORM
-
-' ==================================================
-' COMPOSITION ROOT RELATIONSHIPS
-' ==================================================
-
-Main ..> LoginWindow : crea
-Main ..> MainWindow : crea
-Main ..> SessionManager : coordina
-Main ..> AuthService : instancia
-Main ..> SQLAlchemyUserRepository : instancia
-Main ..> Argon2PasswordHasher : instancia
-
-@enduml
+@enddot

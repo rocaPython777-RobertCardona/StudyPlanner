@@ -1,233 +1,47 @@
 @startdot
 digraph StudyPlanner {
-
-    graph [
-        rankdir=TB,
-        bgcolor="white",
-        pad=0.25,
-        nodesep=0.45,
-        ranksep=0.47,
-        splines=polyline,
-        fontname="Arial",
-        fontsize=21,
-        label="Study Planner - Arquitectura de persistencia",
-        labelloc=t,
-        compound=true,
-        newrank=true
-    ];
-
-    node [
-        shape=box,
-        style="rounded,filled",
-        fontname="Arial",
-        fontsize=12,
-        margin="0.15,0.10",
-        color="#64748B",
-        fontcolor="#172D43",
-        penwidth=1.1
-    ];
-
-    edge [
-        fontname="Arial",
-        color="#64748B",
-        arrowsize=0.75,
-        penwidth=1.1
-    ];
-
-    // =====================================
-    // DOMINIO
-    // =====================================
-
-    subgraph cluster_domain {
-
-        label="DOMINIO";
-        labeljust=l;
-        fontname="Arial Bold";
-        fontsize=15;
-        color="#86B89C";
-        bgcolor="#F0FDF4";
-        style="rounded";
-        margin=22;
-
-        node [fillcolor="#DCFCE7"];
-
-        User [label="«dataclass»\nUser", group=user];
-        Task [label="«dataclass»\nTask", group=task];
-
-        UserRepository [
-            label="«abstract»\nUserRepository",
-            group=user
-        ];
-
-        TaskRepository [
-            label="«abstract»\nTaskRepository",
-            group=task
-        ];
-
-        TaskStatus [label="«enum»\nTaskStatus"];
-        TaskPriority [label="«enum»\nTaskPriority"];
-
-        {rank=same; User; Task; TaskStatus;}
-        {rank=same; UserRepository; TaskRepository; TaskPriority;}
-
-        User -> Task -> TaskStatus
-            [style=invis, weight=20];
-
-        UserRepository -> TaskRepository -> TaskPriority
-            [style=invis, weight=20];
-
-        TaskStatus -> TaskPriority
-            [style=invis, weight=10];
-
-        User -> UserRepository
-            [dir=back, style=dashed, arrowtail=vee];
-
-        Task -> TaskRepository
-            [dir=back, style=dashed, arrowtail=vee];
-
-        Task -> TaskStatus
-            [style=dashed, arrowhead=vee, constraint=false];
-
-        Task -> TaskPriority
-            [style=dashed, arrowhead=vee, constraint=false];
-    }
-
-    // =====================================
-    // INFRAESTRUCTURA
-    // =====================================
-
-    subgraph cluster_infra {
-
-        label="INFRAESTRUCTURA";
-        labeljust=r;
-        fontname="Arial Bold";
-        fontsize=15;
-        color="#93B6DB";
-        bgcolor="#EFF6FF";
-        style="rounded";
-        margin=22;
-
-        node [fillcolor="#DBEAFE"];
-
-        UserRepo [
-            label="SQLAlchemyUserRepository\n_database: DatabaseConnection",
-            group=user
-        ];
-
-        TaskRepo [
-            label="SQLAlchemyTaskRepository\n_database: DatabaseConnection",
-            group=task
-        ];
-
-        UserModel [
-            label="«ORM»\nUserModel",
-            group=user
-        ];
-
-        TaskModel [
-            label="«ORM»\nTaskModel\nuser_id: FK → users.id (N:1)",
-            group=task
-        ];
-
-        Init [
-            label="DatabaseInitializer\ncreate_all(Base.metadata)",
-            group=shared
-        ];
-
-        Conn [
-            label="DatabaseConnection",
-            group=shared
-        ];
-
-        Base [label="«DeclarativeBase»\nBase"];
-
-        {rank=same; UserRepo; Init; TaskRepo;}
-        {rank=same; UserModel; Conn; TaskModel;}
-
-        UserRepo -> TaskRepo -> Init
-            [style=invis, weight=20];
-
-        UserModel -> TaskModel -> Conn
-            [style=invis, weight=20];
-
-        UserRepo -> UserModel
-            [style=dashed, arrowhead=vee, weight=8];
-
-        TaskRepo -> TaskModel
-            [style=dashed, arrowhead=vee, weight=8];
-
-        Init -> Conn;
-
-        UserModel -> Base
-            [arrowhead=empty, weight=3];
-
-        TaskModel -> Base
-            [arrowhead=empty, weight=3];
-    }
-
-    // =====================================
-    // PERSISTENCIA
-    // =====================================
-
-    subgraph cluster_persistence {
-
-        label="PERSISTENCIA";
-        labeljust=l;
-        fontname="Arial Bold";
-        fontsize=15;
-        color="#BBA6D9";
-        bgcolor="#F5F3FF";
-        style="rounded";
-        margin=22;
-
-        node [fillcolor="#EDE9FE"];
-
-        ORM [label="SQLAlchemy"];
-
-        SQLite [
-            shape=cylinder,
-            label="SQLite\nusers · tasks"
-        ];
-
-        Pleft [
-            label="",
-            shape=box,
-            width=1.4,
-            height=0.01,
-            fixedsize=true,
-            style=invis
-        ];
-
-        Pright [
-            label="",
-            shape=box,
-            width=1.4,
-            height=0.01,
-            fixedsize=true,
-            style=invis
-        ];
-
-        {rank=same; Pleft; ORM; Pright;}
-
-        Pleft -> ORM -> Pright
-            [style=invis, weight=20];
-
-        ORM -> SQLite;
-    }
-
-    // =====================================
-    // RELACIONES ENTRE CAPAS
-    // =====================================
-
-    UserRepository -> UserRepo
-        [dir=back, arrowtail=empty, weight=8];
-
-    TaskRepository -> TaskRepo
-        [dir=back, arrowtail=empty, weight=8];
-
-    Base -> ORM
-        [style=dashed, arrowhead=vee, weight=4];
-
-    Conn -> ORM [weight=3];
+ graph [rankdir=TB, bgcolor="white", pad=0.25, nodesep=0.38, ranksep=0.52, splines=polyline, fontname="Arial", fontsize=21, label="Study Planner - Arquitectura de persistencia", labelloc=t, compound=true, newrank=true, size="6,8", dpi=72];
+ node [shape=box, style="rounded,filled", fontname="Arial", fontsize=12, margin="0.14,0.10", color="#64748B", fontcolor="#172D43", penwidth=1.1];
+ edge [fontname="Arial", fontsize=10, color="#64748B", arrowsize=0.72, penwidth=1.1];
+ subgraph cluster_dom { label="DOMINIO"; labeljust=l; fontsize=15; color="#86B89C"; bgcolor="#F0FDF4"; style=rounded; margin=20; node [fillcolor="#DCFCE7"]; 
+ U [label="«dataclass»
+User",group=u]; T [label="«dataclass»
+Task",group=t]; C [label="«dataclass»
+Category",group=c];
+ UR [label="«abstract»
+UserRepository",group=u]; TR [label="«abstract»
+TaskRepository",group=t]; CR [label="«abstract»
+CategoryRepository",group=c];
+ {rank=same; U; T; C;}
+U -> T -> C [style=invis, weight=30];{rank=same; UR; TR; CR;}
+UR -> TR -> CR [style=invis, weight=30];
+ UR -> U [style=dashed, constraint=false]; TR -> T [style=dashed,constraint=false]; CR -> C [style=dashed,constraint=false];
+ U -> UR [style=invis]; T -> TR [style=invis]; C -> CR [style=invis];
+ 
+}subgraph cluster_infra { label="INFRAESTRUCTURA"; labeljust=l; fontsize=15; color="#93B6DB"; bgcolor="#EFF6FF"; style=rounded; margin=20; node [fillcolor="#DBEAFE"]; 
+ URepo [label="SQLAlchemyUserRepository",group=u]; TRepo [label="SQLAlchemyTaskRepository",group=t]; CRepo [label="SQLAlchemyCategoryRepository",group=c]; Init [label="DatabaseInitializer
+create_all(Base.metadata)",group=s];
+ UM [label="«ORM»
+UserModel",group=u]; TM [label="«ORM»
+TaskModel
+user_id · category_id (opcional)",group=t]; CM [label="«ORM»
+CategoryModel
+user_id · name",group=c];
+ Conn [label="DatabaseConnection",group=s]; Base [label="«DeclarativeBase»
+Base"];
+ {rank=same; URepo; TRepo; CRepo; Init;}
+URepo -> TRepo -> CRepo -> Init [style=invis, weight=30];{rank=same; UM; TM; CM; Conn;}
+UM -> TM -> CM -> Conn [style=invis, weight=30];
+ URepo -> UM [style=dashed]; TRepo -> TM [style=dashed]; CRepo -> CM [style=dashed]; Init -> Conn;
+ UM -> Base [arrowhead=empty]; TM -> Base [arrowhead=empty]; CM -> Base [arrowhead=empty];
+ 
+}subgraph cluster_db { label="PERSISTENCIA"; labeljust=l; fontsize=15; color="#BBA6D9"; bgcolor="#F5F3FF"; style=rounded; margin=20; node [fillcolor="#EDE9FE"]; 
+ ORM [label="SQLAlchemy"]; SQLite [shape=cylinder,label="SQLite
+users · tasks · categories"]; ORM -> SQLite;
+ 
+}
+ UR -> URepo [dir=back,style=dashed,arrowtail=empty]; TR -> TRepo [dir=back,style=dashed,arrowtail=empty]; CR -> CRepo [dir=back,style=dashed,arrowtail=empty];
+ Base -> ORM [style=dashed]; Conn -> ORM;
+ 
 }
 @enddot

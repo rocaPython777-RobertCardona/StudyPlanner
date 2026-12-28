@@ -1,0 +1,18 @@
+@startdot
+digraph StudyPlanner {
+ graph [rankdir=TB, bgcolor="white", pad=0.25, nodesep=0.38, ranksep=0.52, splines=polyline, fontname="Arial", fontsize=21, label="Study Planner - Modelo de datos SQLite", labelloc=t, compound=true, newrank=true, size="6,8", dpi=72];
+ node [shape=box, style="rounded,filled", fontname="Arial", fontsize=12, margin="0.14,0.10", color="#64748B", fontcolor="#172D43", penwidth=1.1];
+ edge [fontname="Arial", fontsize=10, color="#64748B", arrowsize=0.72, penwidth=1.1];
+ subgraph cluster_db { label="ESQUEMA DECLARADO POR LOS MODELOS ORM"; labeljust=l; fontsize=15; color="#BBA6D9"; bgcolor="#F5F3FF"; style=rounded; margin=20; node [fillcolor="#EDE9FE"]; Users [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>users</B></TD></TR><HR/><TR><TD ALIGN="LEFT">PK id<BR ALIGN="LEFT"/>username (único)<BR ALIGN="LEFT"/>password_hash<BR ALIGN="LEFT"/>is_active<BR ALIGN="LEFT"/></TD></TR></TABLE>>];Categories [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>categories</B></TD></TR><HR/><TR><TD ALIGN="LEFT">PK id<BR ALIGN="LEFT"/>FK user_id → users.id<BR ALIGN="LEFT"/>name<BR ALIGN="LEFT"/>UNIQUE (user_id, name)<BR ALIGN="LEFT"/></TD></TR></TABLE>>];Tasks [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>tasks</B></TD></TR><HR/><TR><TD ALIGN="LEFT">PK id<BR ALIGN="LEFT"/>FK user_id → users.id<BR ALIGN="LEFT"/>FK category_id → categories.id (NULL)<BR ALIGN="LEFT"/>title · description · due_date<BR ALIGN="LEFT"/>status · priority<BR ALIGN="LEFT"/>created_at · updated_at<BR ALIGN="LEFT"/></TD></TR></TABLE>>];
+ Users -> Categories [dir=none,taillabel="1",headlabel="0..*",label=" posee "];
+ Users -> Tasks [dir=none,taillabel="1",headlabel="0..*",label=" posee ",minlen=2];
+ Categories -> Tasks [dir=none,taillabel="0..1",headlabel="0..*",label=" agrupa "];
+ 
+}
+ Note [shape=note,fillcolor="#FFFFFF",label="Una tarea puede existir sin categoría.
+El servicio impide borrar categorías con tareas asociadas.
+La asociación se valida para el mismo usuario."];
+ Tasks -> Note [style=invis];
+ 
+}
+@enddot

@@ -1,203 +1,44 @@
-
-@startuml Architecture
-
-allowmixing
-
-title STUDY PLANNER OOP\nArquitectura general del sistema
-
-top to bottom direction
-
-skinparam shadowing false
-skinparam linetype ortho
-skinparam packageStyle rectangle
-skinparam roundcorner 10
-skinparam defaultFontName Arial
-skinparam defaultFontSize 13
-skinparam ArrowColor #64748B
-
-' ==========================================
-' PRESENTATION
-' ==========================================
-
-package "PRESENTATION" as Presentation #F3E8FF {
-
-    rectangle "Interacción con el usuario" as P_Description
-
-    package "windows" as Windows {
-
-        rectangle "MainWindow" as MainWindow
-
-        rectangle "LoginWindow\n(Pendiente)" as LoginWindow
-
-        rectangle "RegisterWindow\n(Pendiente)" as RegisterWindow
-    }
+@startdot
+digraph StudyPlanner {
+ graph [rankdir=TB, bgcolor="white", pad=0.25, nodesep=0.38, ranksep=0.52, splines=polyline, fontname="Arial", fontsize=21, label="Study Planner - Arquitectura general", labelloc=t, compound=true, newrank=true, size="6,8", dpi=72];
+ node [shape=box, style="rounded,filled", fontname="Arial", fontsize=12, margin="0.14,0.10", color="#64748B", fontcolor="#172D43", penwidth=1.1];
+ edge [fontname="Arial", fontsize=10, color="#64748B", arrowsize=0.72, penwidth=1.1];
+ 
+ root [label="main.py · Composition Root
+Inicializa dependencias y coordina ventanas",fillcolor="#E2E8F0"];
+subgraph cluster_pres { label="PRESENTACIÓN · PySide6"; labeljust=l; fontsize=15; color="#94A3B8"; bgcolor="#F8FAFC"; style=rounded; margin=20; node [fillcolor="#F1F5F9"]; 
+ P [label="LoginWindow · RegisterWindow · MainWindow
+TaskDialog · AcademicCalendar
+ThemeManager"];
+ 
+}subgraph cluster_app { label="APLICACIÓN · Casos de uso"; labeljust=l; fontsize=15; color="#D6B86B"; bgcolor="#FFFBEB"; style=rounded; margin=20; node [fillcolor="#FEF3C7"]; 
+ A [label="AuthService · SessionManager / SessionIdentity
+TaskService · CategoryService
+exceptions.py"];
+ 
+}subgraph cluster_dom { label="DOMINIO · Entidades y contratos"; labeljust=l; fontsize=15; color="#86B89C"; bgcolor="#F0FDF4"; style=rounded; margin=20; node [fillcolor="#DCFCE7"]; 
+ D [label="User · Task · Category
+TaskPriority · TaskStatus
+UserRepository · TaskRepository · CategoryRepository
+PasswordHasher · Excepciones de dominio"];
+ 
+}subgraph cluster_infra { label="INFRAESTRUCTURA · Implementaciones"; labeljust=l; fontsize=15; color="#93B6DB"; bgcolor="#EFF6FF"; style=rounded; margin=20; node [fillcolor="#DBEAFE"]; 
+ I [label="SQLAlchemyUserRepository · SQLAlchemyTaskRepository
+SQLAlchemyCategoryRepository · Argon2PasswordHasher
+DatabaseConnection · DatabaseInitializer · Base
+UserModel · TaskModel · CategoryModel"];
+ 
+}subgraph cluster_db { label="TECNOLOGÍAS"; labeljust=l; fontsize=15; color="#BBA6D9"; bgcolor="#F5F3FF"; style=rounded; margin=20; node [fillcolor="#EDE9FE"]; 
+ ORM [label="SQLAlchemy"]; SQLite [shape=cylinder, label="SQLite
+users · tasks · categories"]; Argon [label="argon2-cffi"];
+ {rank=same; ORM; Argon;} ORM -> SQLite;
+ 
 }
-
-' ==========================================
-' APPLICATION
-' ==========================================
-
-package "APPLICATION" as Application #FEF3C7 {
-
-    rectangle "Coordinación de operaciones\ny casos de uso" as A_Description
-
-    package "services" as Services {
-
-        rectangle "AuthService" as AuthService
-    }
-
-    rectangle "exceptions.py\nAuthenticationError\nExcepciones personalizadas" as Exceptions
+ root -> P [label=" configura"];
+ P -> A [style=dashed,label=" utiliza"];
+ A -> D [style=dashed,label=" depende de"];
+ D -> I [dir=back,style=dashed,label=" implementa contratos"];
+ I -> ORM; I -> Argon;
+ 
 }
-
-' ==========================================
-' DOMAIN
-' ==========================================
-
-package "DOMAIN" as Domain #DCFCE7 {
-
-    rectangle "Entidades y contratos\ndel negocio" as D_Description
-
-    package "entities" as Entities {
-
-        rectangle "User" as User
-    }
-
-    package "repositories" as D_Repositories {
-
-        rectangle "UserRepository" as UserRepository
-    }
-
-    package "security" as D_Security {
-
-        rectangle "PasswordHasher" as PasswordHasher
-    }
-}
-
-' ==========================================
-' INFRASTRUCTURE
-' ==========================================
-
-package "INFRASTRUCTURE" as Infrastructure #DBEAFE {
-
-    rectangle "Implementaciones y\ntecnologías externas" as I_Description
-
-    package "database" as Database {
-
-        rectangle "Base" as Base
-
-        rectangle "DatabaseConnection" as Connection
-
-        rectangle "DatabaseInitializer" as Initializer
-
-        rectangle "UserModel" as UserModel
-    }
-
-    package "repositories" as I_Repositories {
-
-        rectangle "SQLAlchemyUserRepository" as SQLAlchemyRepository
-    }
-
-    package "security" as I_Security {
-
-        rectangle "Argon2PasswordHasher" as Argon2PasswordHasher
-    }
-}
-
-' ==========================================
-' TECNOLOGÍAS EXTERNAS
-' ==========================================
-
-package "EXTERNAL DEPENDENCIES" as External #F1F5F9 {
-
-    component "PySide6" as PySide6
-
-    component "SQLAlchemy" as SQLAlchemy
-
-    component "argon2-cffi" as Argon2
-
-    database "SQLite" as SQLite
-}
-
-' ==========================================
-' INFRAESTRUCTURA DE PRUEBAS
-' ==========================================
-
-package "TESTS" as Tests #FCE7F3 {
-
-    rectangle "Pruebas automatizadas\ncon pytest" as T_Description
-
-    rectangle "conftest.py\nConfiguración de fixtures" as Fixtures
-
-    package "integration" as Integration {
-
-        rectangle "test_auth_service.py\n8 escenarios automatizados" as AuthTests
-    }
-
-    Fixtures ..> AuthTests : proporciona recursos
-}
-
-' ==========================================
-' DEPENDENCIAS ARQUITECTÓNICAS
-' ==========================================
-
-Presentation ..> Application : utiliza
-
-Application ..> Domain : depende de
-
-Infrastructure ..> Domain : implementa contratos
-
-Presentation ..> PySide6 : interfaz gráfica
-
-Infrastructure ..> SQLAlchemy : ORM
-
-Infrastructure ..> Argon2 : hashing
-
-SQLAlchemy ..> SQLite : persistencia
-
-' ==========================================
-' DEPENDENCIAS DE PRUEBAS
-' ==========================================
-
-Tests ..> Application : valida servicios
-
-Tests ..> Infrastructure : utiliza implementaciones
-
-Tests ..> Domain : utiliza entidades
-
-' ==========================================
-' NOTAS ARQUITECTÓNICAS
-' ==========================================
-
-note right of Domain
-    Núcleo del sistema.
-
-    Independiente de tecnologías
-    externas y de la interfaz gráfica.
-end note
-
-note right of Tests
-    Paquete transversal de apoyo.
-
-    No forma parte de las capas
-    funcionales de la aplicación.
-
-    Utiliza bases de datos temporales.
-end note
-
-' ==========================================
-' LEYENDA
-' ==========================================
-
-legend bottom
-    |= Color |= Responsabilidad |
-    |<#F3E8FF> PRESENTATION | Interacción con el usuario |
-    |<#FEF3C7> APPLICATION | Coordinación de casos de uso |
-    |<#DCFCE7> DOMAIN | Entidades y contratos |
-    |<#DBEAFE> INFRASTRUCTURE | Implementaciones concretas |
-    |<#F1F5F9> EXTERNAL | Dependencias tecnológicas |
-    |<#FCE7F3> TESTS | Validación automatizada |
-endlegend
-
-footer STUDY PLANNER OOP - Arquitectura general
-
-@enduml
+@enddot

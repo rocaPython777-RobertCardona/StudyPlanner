@@ -1,5 +1,7 @@
 @startuml SessionFlow
 
+scale max 550*650
+
 title STUDY PLANNER OOP\nCiclo de autenticación y gestión de sesiones
 
 autonumber
@@ -24,24 +26,24 @@ skinparam sequence {
 
 actor "Usuario" as User
 
-box "PRESENTATION" #EFF6FF
-    participant "LoginWindow" as Login #DBEAFE
-    participant "MainWindow" as MainWindow #DBEAFE
+box "PRESENTATION" #F1F5F9
+    participant "LoginWindow" as Login #E2E8F0
+    participant "MainWindow" as MainWindow #E2E8F0
 end box
 
 box "COMPOSITION ROOT" #F1F5F9
     participant "main.py" as Main #E2E8F0
 end box
 
-box "APPLICATION" #F5F3FF
-    participant "AuthService" as Auth #EDE9FE
-    participant "SessionManager" as Session #EDE9FE
+box "APPLICATION" #FFFBEB
+    participant "AuthService" as Auth #FEF3C7
+    participant "SessionManager" as Session #FEF3C7
 end box
 
-box "INFRASTRUCTURE" #ECFDF5
-    participant "SQLAlchemyUserRepository" as Repo #D1FAE5
-    participant "Argon2PasswordHasher" as Hasher #D1FAE5
-    database "SQLite" as DB #D1FAE5
+box "INFRASTRUCTURE" #EFF6FF
+    participant "SQLAlchemyUserRepository" as Repo #DBEAFE
+    participant "Argon2PasswordHasher" as Hasher #DBEAFE
+    database "SQLite" as DB #DBEAFE
 end box
 
 == Inicio de la aplicación ==
@@ -57,6 +59,8 @@ note over Main
     PasswordHasher
     AuthService
     SessionManager
+    TaskService + CategoryService
+    TaskRepository + CategoryRepository
 end note
 
 Main -> Login : show_login()\nCrear y abrir LoginWindow
@@ -111,7 +115,7 @@ else Usuario existente y activo
         Main -> Session : current_user
         Session --> Main : SessionIdentity
 
-        Main -> MainWindow : Crear MainWindow(identity)
+        Main -> MainWindow : Crear MainWindow(identity,\n task_service, category_service)
         Main -> MainWindow : show()
 
         MainWindow --> User : Mostrar ventana principal

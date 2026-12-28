@@ -1,0 +1,20 @@
+@startdot
+digraph StudyPlanner {
+ graph [rankdir=TB, bgcolor="white", pad=0.25, nodesep=0.38, ranksep=0.52, splines=polyline, fontname="Arial", fontsize=21, label="Study Planner - Casos de uso", labelloc=t, compound=true, newrank=true, rankdir=LR, size="6,8", dpi=72];
+ node [shape=box, style="rounded,filled", fontname="Arial", fontsize=12, margin="0.14,0.10", color="#64748B", fontcolor="#172D43", penwidth=1.1];
+ edge [fontname="Arial", fontsize=10, color="#64748B", arrowsize=0.72, penwidth=1.1];
+ 
+ Actor [shape=plaintext,style="",label=<<TABLE BORDER="0" CELLBORDER="0"><TR><TD><FONT POINT-SIZE="28">●</FONT></TD></TR><TR><TD>╱│╲</TD></TR><TR><TD>╱ ╲</TD></TR><TR><TD><B>Usuario</B></TD></TR></TABLE>>];
+ subgraph cluster_system { label="Study Planner"; labeljust=l; fontsize=15; style=rounded; bgcolor="#F8FAFC"; color="#94A3B8"; margin=20; node [shape=ellipse];
+ subgraph cluster_auth { label="Acceso"; color="#94A3B8"; style=rounded; node [fillcolor="#E2E8F0"]; Reg [label="Crear cuenta"]; Login [label="Iniciar sesión"]; Logout [label="Cerrar sesión"]; }
+ subgraph cluster_tasks { label="Gestión de tareas"; color="#D6B86B"; style=rounded; node [fillcolor="#FEF3C7"]; View [label="Consultar calendario
+y Mis tareas"]; Create [label="Crear tarea"]; Edit [label="Editar tarea"]; Change [label="Iniciar, completar
+o cancelar tarea"]; Delete [label="Eliminar tarea"]; }
+ subgraph cluster_cat { label="Gestión de categorías"; color="#86B89C"; style=rounded; node [fillcolor="#DCFCE7"]; List [label="Consultar tareas
+por categoría"]; New [label="Crear categoría"]; Rename [label="Editar categoría"]; Remove [label="Eliminar categoría vacía"]; Assign [label="Asignar o quitar categoría
+en el formulario de tarea"]; }
+ }
+ Actor -> {Reg Login Logout View Create Edit Change Delete List New Rename Remove Assign} [dir=none];
+ 
+}
+@enddot

@@ -1,0 +1,40 @@
+@startdot
+digraph StudyPlanner {
+ graph [rankdir=TB, bgcolor="white", pad=0.25, nodesep=0.38, ranksep=0.52, splines=polyline, fontname="Arial", fontsize=21, label="Study Planner - Clases de tareas y categorías", labelloc=t, compound=true, newrank=true, size="6,8", dpi=72];
+ node [shape=box, style="rounded,filled", fontname="Arial", fontsize=12, margin="0.14,0.10", color="#64748B", fontcolor="#172D43", penwidth=1.1];
+ edge [fontname="Arial", fontsize=10, color="#64748B", arrowsize=0.72, penwidth=1.1];
+ subgraph cluster_pres { label="PRESENTACIÓN"; labeljust=l; fontsize=15; color="#94A3B8"; bgcolor="#F8FAFC"; style=rounded; margin=20; node [fillcolor="#F1F5F9"]; {rank=same; Calendar; Window; Dialog;}
+Calendar -> Window -> Dialog [style=invis, weight=30];
+ Calendar [label="AcademicCalendar
+«QCalendarWidget»
++ set_tasks() · paintCell()"];
+ Window [label="MainWindow
+«QMainWindow»
+Inicio · Mis tareas · Categorías"];
+ Dialog [label="TaskDialog
+«QDialog»
+- _save_task() · _load_task()"];
+ Window:w -> Calendar:e [constraint=false]; Window:e -> Dialog:w [constraint=false];
+ 
+}subgraph cluster_app { label="APLICACIÓN"; labeljust=l; fontsize=15; color="#D6B86B"; bgcolor="#FFFBEB"; style=rounded; margin=20; node [fillcolor="#FEF3C7"]; TS [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>TaskService</B></TD></TR><HR/><TR><TD ALIGN="LEFT">- _task_repository<BR ALIGN="LEFT"/>- _category_repository<BR ALIGN="LEFT"/>- _session_manager<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ create_task() · get_task()<BR ALIGN="LEFT"/>+ list_tasks() · update_task()<BR ALIGN="LEFT"/>+ delete_task()<BR ALIGN="LEFT"/>+ start_task() · complete_task()<BR ALIGN="LEFT"/>+ cancel_task()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];CS [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>CategoryService</B></TD></TR><HR/><TR><TD ALIGN="LEFT">- _category_repository<BR ALIGN="LEFT"/>- _task_repository<BR ALIGN="LEFT"/>- _session_manager<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ create_category()<BR ALIGN="LEFT"/>+ list_categories() · get_category()<BR ALIGN="LEFT"/>+ update_category() · delete_category()<BR ALIGN="LEFT"/>+ list_category_tasks()<BR ALIGN="LEFT"/></TD></TR></TABLE>>]; Session [label="SessionManager
+current_user"]; {rank=same; TS; Session; CS;}
+TS -> Session -> CS [style=invis, weight=30]; TS -> Session [constraint=false,style=dashed]; CS -> Session [constraint=false,style=dashed];
+}subgraph cluster_dom { label="DOMINIO"; labeljust=l; fontsize=15; color="#86B89C"; bgcolor="#F0FDF4"; style=rounded; margin=20; node [fillcolor="#DCFCE7"]; Task [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>«dataclass» Task</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ id · user_id · category_id<BR ALIGN="LEFT"/>+ title · description · due_date<BR ALIGN="LEFT"/>+ status: TaskStatus<BR ALIGN="LEFT"/>+ priority: TaskPriority<BR ALIGN="LEFT"/>+ created_at · updated_at<BR ALIGN="LEFT"/></TD></TR><HR/><TR><TD ALIGN="LEFT">+ start() · complete()<BR ALIGN="LEFT"/>+ cancel() · is_overdue()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];Cat [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>«dataclass» Category</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ id · user_id · name<BR ALIGN="LEFT"/></TD></TR></TABLE>>];TR [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>«abstract» TaskRepository</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ create() · find_by_id()<BR ALIGN="LEFT"/>+ find_by_user_id()<BR ALIGN="LEFT"/>+ update() · delete()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];CR [shape=plain, style=filled, label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#64748B"><TR><TD ALIGN="CENTER"><B>«abstract» CategoryRepository</B></TD></TR><HR/><TR><TD ALIGN="LEFT">+ create() · find_by_id()<BR ALIGN="LEFT"/>+ find_by_user_id()<BR ALIGN="LEFT"/>+ update() · delete()<BR ALIGN="LEFT"/></TD></TR></TABLE>>];{rank=same; TR; CR;}
+TR -> CR [style=invis, weight=30];{rank=same; Task; Cat;}
+Task -> Cat [style=invis, weight=30];
+ TR -> Task [style=dashed]; CR -> Cat [style=dashed];
+ Task -> Cat [dir=none,taillabel="0..*",headlabel="0..1",constraint=false];
+ 
+}subgraph cluster_infra { label="INFRAESTRUCTURA"; labeljust=l; fontsize=15; color="#93B6DB"; bgcolor="#EFF6FF"; style=rounded; margin=20; node [fillcolor="#DBEAFE"]; 
+ TRepo [label="SQLAlchemyTaskRepository"]; CRepo [label="SQLAlchemyCategoryRepository"];
+ {rank=same; TRepo; CRepo;}
+TRepo -> CRepo [style=invis, weight=30];
+ 
+}
+ Window -> TS; Dialog -> CS; Dialog -> TS [style=dashed,constraint=false]; Window -> CS [style=dashed,constraint=false];
+ TS -> TR; CS -> CR; TS -> CR [style=dashed,constraint=false]; CS -> TR [style=dashed,constraint=false];
+ TR -> TRepo [dir=back,style=dashed,arrowtail=empty]; CR -> CRepo [dir=back,style=dashed,arrowtail=empty];
+ Task -> TRepo [style=invis]; Cat -> CRepo [style=invis];
+ 
+}
+@enddot
