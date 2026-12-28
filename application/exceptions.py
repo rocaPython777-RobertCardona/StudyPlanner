@@ -36,4 +36,9 @@ class SessionRequiredError(Exception):
     """Indica que la operación requiere una sesión activa."""
 
     pass
+
+class InvalidTaskDueDateError(Exception):
+    """Indica que la fecha límite de una nueva tarea es inválida."""
+
+    pass
     

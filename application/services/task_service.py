@@ -10,6 +10,7 @@ from application.services.session_manager import SessionManager
 from application.exceptions import (
     TaskNotFoundError,
     SessionRequiredError,
+    InvalidTaskDueDateError,
 )
 
 
@@ -52,6 +53,11 @@ class TaskService:
             description=description,
             priority=priority,
         )
+
+        if task.due_date <= datetime.now():
+            raise InvalidTaskDueDateError(
+                "La fecha límite debe ser posterior a la fecha y hora actuales."
+            )
 
         return self._task_repository.create(task)
 

@@ -1,6 +1,6 @@
 """Pruebas de integración del servicio de tareas académicas."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -9,6 +9,7 @@ from application.services.session_manager import SessionManager
 from application.exceptions import (
     TaskNotFoundError,
     SessionRequiredError,
+    InvalidTaskDueDateError,
 )
 
 from domain.entities.user import User
@@ -57,7 +58,7 @@ def saved_task(task_service):
 
     return task_service.create_task(
         title="Estudiar programación",
-        due_date=datetime(2027, 1, 15),
+        due_date=datetime.now() + timedelta(days=1),
     )
 
 
@@ -66,7 +67,7 @@ def test_create_task(task_service, task_session):
 
     task = task_service.create_task(
         title="Estudiar Python",
-        due_date=datetime(2027, 1, 15),
+        due_date=datetime.now() + timedelta(days=1),
     )
 
     assert task.id is not None
@@ -85,7 +86,7 @@ def test_update_task(task_service, saved_task):
     updated_task = task_service.update_task(
         task_id=saved_task.id,
         title="Estudiar principios SOLID",
-        due_date=datetime(2027, 1, 20),
+        due_date=datetime.now() + timedelta(days=2),
         description="Repasar los cinco principios",
         priority=TaskPriority.HIGH,
     )
@@ -154,7 +155,7 @@ def test_session_required(task_service, task_session):
     with pytest.raises(SessionRequiredError):
         task_service.create_task(
             title="Tarea sin sesión",
-            due_date=datetime(2027, 1, 15),
+            due_date=datetime.now() + timedelta(days=1),
         )
 
 
@@ -191,7 +192,7 @@ def test_invalid_task_data(task_service):
     with pytest.raises(InvalidTaskValueError):
         task_service.create_task(
             title="",
-            due_date=datetime(2027, 1, 15),
+            due_date=datetime.now() + timedelta(days=1),
         )
 
 
@@ -202,3 +203,59 @@ def test_invalid_task_transition(task_service, saved_task):
 
     with pytest.raises(InvalidTaskTransitionError):
         task_service.complete_task(saved_task.id)
+
+def test_create_task_with_past_due_date(task_service):
+    """Impide registrar tareas con fechas límite pasadas."""
+
+    with pytest.raises(InvalidTaskDueDateError):
+        task_service.create_task(
+            title="Tarea con fecha pasada",
+            due_date=datetime.now() - timedelta(days=1),
+        )
+
+    assert task_service.list_tasks() == []
+
+
+def test_multiple_tasks_same_date(task_service):
+    """Permite registrar varias tareas en una misma fecha."""
+
+    due_date = datetime.now() + timedelta(days=1)
+
+    first_task = task_service.create_task(
+        title="Estudiar Python",
+        due_date=due_date,
+        priority=TaskPriority.HIGH,
+    )
+
+    second_task = task_service.create_task(
+        title="Estudiar SQL",
+        due_date=due_date,
+        priority=TaskPriority.MEDIUM,
+    )
+
+    third_task = task_service.create_task(
+        title="Organizar documentación",
+        due_date=due_date,
+        priority=TaskPriority.LOW,
+    )
+
+    tasks = task_service.list_tasks()
+
+    assert len(tasks) == 3
+
+    assert len({
+        first_task.id,
+        second_task.id,
+        third_task.id,
+    }) == 3
+
+    assert all(
+        task.due_date == due_date
+        for task in tasks
+    )
+
+    assert {task.priority for task in tasks} == {
+        TaskPriority.HIGH,
+        TaskPriority.MEDIUM,
+        TaskPriority.LOW,
+    }

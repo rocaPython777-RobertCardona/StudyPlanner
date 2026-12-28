@@ -22,6 +22,12 @@ from application.services.session_manager import SessionManager
 from presentation.windows.login_window import LoginWindow
 from presentation.windows.main_window import MainWindow
 
+from infrastructure.repositories.sqlalchemy_task_repository import (
+    SQLAlchemyTaskRepository,
+)
+
+from application.services.task_service import TaskService
+
 
 def main() -> int:
     """Inicializa y coordina la aplicación."""
@@ -59,6 +65,13 @@ def main() -> int:
         )
 
         session = SessionManager()
+
+        task_repository = SQLAlchemyTaskRepository(db)
+
+        task_service = TaskService(
+            task_repository=task_repository,
+            session_manager=session,
+        )
 
         login_window = None
         main_window = None
@@ -98,7 +111,10 @@ def main() -> int:
 
             identity = session.current_user
 
-            main_window = MainWindow(identity)
+            main_window = MainWindow(
+                identity=identity,
+                task_service=task_service,
+            )
 
             main_window.logout_requested.connect(
                 handle_logout

@@ -113,3 +113,116 @@ QPushButton:disabled {
     color: #64748B;
     border-color: #CBD5E1;
 }
+
+/* ==================================================
+   DASHBOARD PRINCIPAL
+   ================================================== */
+
+
+/* Menú lateral */
+
+QFrame#sidebar {
+    background-color: #0F172A;
+    border: none;
+}
+
+
+/* Identidad de la aplicación */
+
+QLabel#sidebarBrand {
+    background-color: transparent;
+    color: #FFFFFF;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+
+/* Identidad del usuario */
+
+QLabel#sidebarUser {
+    background-color: transparent;
+    color: #CBD5E1;
+    font-size: 13px;
+}
+
+
+/* Botones de navegación */
+
+QPushButton#navButton {
+    background-color: transparent;
+    color: #CBD5E1;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 14px;
+    text-align: left;
+}
+
+QPushButton#navButton:hover {
+    background-color: #1E293B;
+    color: #FFFFFF;
+}
+
+QPushButton#navButton:checked {
+    background-color: #4338CA;
+    color: #FFFFFF;
+}
+
+
+/* Cierre de sesión */
+
+QPushButton#logoutButton {
+    background-color: #1E293B;
+    color: #FFFFFF;
+    border: 1px solid #334155;
+    border-radius: 8px;
+}
+
+QPushButton#logoutButton:hover {
+    background-color: #B91C1C;
+    border-color: #B91C1C;
+}
+
+
+/* Títulos del dashboard */
+
+QLabel#dashboardTitle {
+    color: #0F172A;
+    font-size: 26px;
+    font-weight: bold;
+}
+
+QLabel#sectionTitle {
+    color: #334155;
+    font-size: 17px;
+    font-weight: bold;
+}
+
+
+/* Paneles de contenido */
+
+QFrame#contentPanel {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+}
+
+
+/* Calendario académico */
+
+QCalendarWidget#academicCalendar {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+}
+
+QCalendarWidget QAbstractItemView {
+    background-color: #FFFFFF;
+    color: #334155;
+    selection-background-color: #6366F1;
+    selection-color: #FFFFFF;
+}
+
+QCalendarWidget QToolButton {
+    color: #0F172A;
+    font-weight: bold;
+}
