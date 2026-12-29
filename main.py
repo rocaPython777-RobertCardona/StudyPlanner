@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtCore import QStandardPaths
 
 from infrastructure.database.connection import DatabaseConnection
 from infrastructure.database.initializer import DatabaseInitializer
@@ -45,9 +46,16 @@ def main() -> int:
 
     ThemeManager.apply_light_theme(app)
 
-    project_root = Path(__file__).resolve().parent
+    if getattr(sys, "frozen", False):
+        data_directory = Path(
+            QStandardPaths.writableLocation(
+                QStandardPaths.StandardLocation.AppLocalDataLocation
+            )
+        ) / "data"
 
-    data_directory = project_root / "data"
+    else:
+        project_root = Path(__file__).resolve().parent
+        data_directory = project_root / "data"
 
     data_directory.mkdir(
         parents=True,
